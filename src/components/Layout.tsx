@@ -112,21 +112,21 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
 					<div className="flex items-center gap-3">
 						{transferInfo ? (
 							<div className="flex items-center gap-2 text-xs">
-								<div className="flex items-center gap-1 bg-muted/60 rounded px-2 py-1 text-[10px] sm:text-xs">
+								<div className="flex items-center gap-1 bg-muted/60 rounded px-2 py-1 text-[10px] sm:text-xs whitespace-nowrap">
 									<span className="text-blue-500 font-bold">↓</span>
 									<span className="font-medium">
 										{transferInfoData?.dlSpeed}
 									</span>
-									<span className="text-muted-foreground inline">
+									<span className="text-muted-foreground hidden sm:inline">
 										({transferInfoData?.dlData})
 									</span>
 								</div>
-								<div className="flex items-center gap-1 bg-muted/60 rounded text-[10px] sm:text-xs py-1 px-2">
+								<div className="flex items-center gap-1 bg-muted/60 rounded text-[10px] sm:text-xs py-1 px-2 whitespace-nowrap">
 									<span className="text-green-500 font-bold">↑</span>
 									<span className="font-medium">
 										{transferInfoData?.upSpeed}
 									</span>
-									<span className="text-muted-foreground inline">
+									<span className="text-muted-foreground hidden sm:inline">
 										({transferInfoData?.upData})
 									</span>
 								</div>
@@ -251,7 +251,7 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
 				</aside>
 
 				{/* Main content */}
-				<main className="flex-1 p-4 pb-16 md:pb-4">{children}</main>
+				<main className="flex-1 min-w-0 p-4 pb-16 md:pb-4">{children}</main>
 			</div>
 
 			{/* Mobile bottom nav — all 6 tabs */}
