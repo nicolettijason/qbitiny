@@ -281,3 +281,12 @@ export function useLogs() {
 		refetchInterval: 5000,
 	});
 }
+
+export function useSearchPlugins() {
+	return useQuery({
+		queryKey: ["searchPlugins"],
+		queryFn: () => qbitClient.searchPlugins(),
+		enabled: !!qbitClient.isConfigured(),
+		staleTime: 5 * 60_000,
+	});
+}

@@ -94,7 +94,8 @@ function App() {
 		<QueryClientProvider client={queryClient}>
 			<StorageProvider>
 				<I18nProvider>
-					<Toaster position="bottom-right" />
+					{/* Above the mobile bottom bar. */}
+					<Toaster position="bottom-right" mobileOffset={{ bottom: "5rem" }} />
 					<AuthProvider>
 						<AppContent />
 					</AuthProvider>

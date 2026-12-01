@@ -20,6 +20,7 @@ import {
 	Keyboard,
 	Magnet,
 	MoreVertical,
+	Plus,
 	Pause,
 	Play,
 	Rewind,
@@ -99,7 +100,7 @@ import {
 } from "@/components/ui/context-menu";
 import { cn } from "@/lib/utils";
 import { closeRoute, navigate, useRoute } from "@/lib/router";
-import { useTranslation } from "@/i18n";
+import { useTranslation, type PluralKey } from "@/i18n";
 
 import { DeleteTorrentsDialog, type DeleteRequest } from "./DeleteTorrentsDialog";
 import { KeyboardShortcutsDialog } from "./KeyboardShortcutsDialog";
@@ -208,6 +209,24 @@ export function TorrentsView() {
 	const forceStartMutation = useSetForceStart();
 	const deleteMutation = useDeleteTorrents();
 
+	// Every action confirms what happened, with the same verb as its button.
+	const feedback = (key: PluralKey, count: number) => ({
+		onSuccess: () => toast.success(tp(key, count)),
+		onError: () => toast.error(t("torrents.actionFailed")),
+	});
+	const pauseTorrents = (hashes: string[]) =>
+		pauseMutation.mutate(hashes, feedback("torrents.paused", hashes.length));
+	const resumeTorrents = (hashes: string[]) =>
+		resumeMutation.mutate(hashes, feedback("torrents.resumed", hashes.length));
+	const setForceStart = (hashes: string[], forceStart: boolean) =>
+		forceStartMutation.mutate(
+			{ hashes, forceStart },
+			feedback(
+				forceStart ? "torrents.forceStarted" : "torrents.forceStopped",
+				hashes.length,
+			),
+		);
+
 	// The open torrent lives in the URL (#/torrents/<hash>), so it can be
 	// linked and the Back button closes it. Only the hash is kept: the dialog
 	// always gets the up-to-date torrent from the synced list, so speeds,
@@ -291,17 +310,17 @@ export function TorrentsView() {
 	};
 
 	const handlePause = () => {
-		pauseMutation.mutate(Array.from(selected));
+		pauseTorrents(Array.from(selected));
 		clearSelection();
 	};
 
 	const handleResume = () => {
-		resumeMutation.mutate(Array.from(selected));
+		resumeTorrents(Array.from(selected));
 		clearSelection();
 	};
 
 	const handleForceStart = (forceStart: boolean) => {
-		forceStartMutation.mutate({ hashes: Array.from(selected), forceStart });
+		setForceStart(Array.from(selected), forceStart);
 		clearSelection();
 	};
 
@@ -313,7 +332,13 @@ export function TorrentsView() {
 		requestDelete(Array.from(selected), deleteFiles);
 
 	const confirmDelete = (hashes: string[], deleteFiles: boolean) => {
-		deleteMutation.mutate({ hashes, deleteFiles });
+		deleteMutation.mutate(
+			{ hashes, deleteFiles },
+			feedback(
+				deleteFiles ? "torrents.deletedWithFiles" : "torrents.deleted",
+				hashes.length,
+			),
+		);
 		if (hashes.some((hash) => selected.has(hash))) clearSelection();
 		if (detailHash && hashes.includes(detailHash)) setDetailHash(null);
 		setDeleteRequest(null);
@@ -322,10 +347,9 @@ export function TorrentsView() {
 	const actionHandlers: TorrentActionHandlers = {
 		onDetails: setDetailHash,
 		onCopyMagnet: handleCopyMagnet,
-		onPause: (hashes) => pauseMutation.mutate(hashes),
-		onResume: (hashes) => resumeMutation.mutate(hashes),
-		onForceStart: (hashes, forceStart) =>
-			forceStartMutation.mutate({ hashes, forceStart }),
+		onPause: pauseTorrents,
+		onResume: resumeTorrents,
+		onForceStart: setForceStart,
 		onDelete: requestDelete,
 	};
 
@@ -348,8 +372,8 @@ export function TorrentsView() {
 		else if (e.key === "Enter" && hashes.length === 1) setDetailHash(hashes[0]);
 		else if (e.key === " " && hashes.length > 0) {
 			if (selectedTorrents.some((torrent) => !isStoppedState(torrent.state)))
-				pauseMutation.mutate(hashes);
-			else resumeMutation.mutate(hashes);
+				pauseTorrents(hashes);
+			else resumeTorrents(hashes);
 		} else if (e.key === "Delete" && hashes.length > 0)
 			requestDelete(hashes, e.shiftKey);
 		else handled = false;
@@ -593,8 +617,18 @@ export function TorrentsView() {
 		);
 	if (!torrents || torrents.length === 0)
 		return (
-			<div className="text-center py-8 text-muted-foreground">
-				{t("torrents.empty")}
+			<div className="mx-auto max-w-md py-16 px-4 text-center flex flex-col items-center gap-4">
+				<div className="rounded-full bg-muted p-4">
+					<Magnet className="h-8 w-8 text-muted-foreground" />
+				</div>
+				<div className="space-y-1.5">
+					<h2 className="text-lg font-semibold">{t("torrents.emptyTitle")}</h2>
+					<p className="text-sm text-muted-foreground">{t("torrents.emptyHint")}</p>
+				</div>
+				<Button onClick={() => navigate({ tab: "add" })}>
+					<Plus className="h-4 w-4" />
+					{t("torrents.emptyAction")}
+				</Button>
 			</div>
 		);
 
@@ -832,8 +866,29 @@ export function TorrentsView() {
 				</DropdownMenu>
 			</div>
 
+			{sortedTorrents.length === 0 && (
+				<div className="rounded-xl border border-dashed py-12 px-4 text-center flex flex-col items-center gap-3">
+					<p className="font-medium">{t("torrents.noMatch")}</p>
+					<p className="text-sm text-muted-foreground">
+						{t("torrents.noMatchHint")}
+					</p>
+					<div className="flex flex-wrap justify-center gap-2">
+						{searchQuery && (
+							<Button variant="outline" size="sm" onClick={() => setSearchQuery("")}>
+								{t("torrents.clearFilter")}
+							</Button>
+						)}
+						{totalActiveFilters > 0 && (
+							<Button variant="outline" size="sm" onClick={resetFilters}>
+								{t("filters.reset")}
+							</Button>
+						)}
+					</div>
+				</div>
+			)}
+
 			{/* Desktop Table */}
-			<div className="hidden md:block">
+			<div className={sortedTorrents.length === 0 ? "hidden" : "hidden md:block"}>
 				<Card>
 					<CardContent className="p-0">
 						<div className="overflow-x-auto">
@@ -1041,8 +1096,8 @@ export function TorrentsView() {
 									aria-label={isActive ? t("common.pause") : t("common.resume")}
 									onClick={() =>
 										isActive
-											? pauseMutation.mutate([torrent.hash])
-											: resumeMutation.mutate([torrent.hash])
+											? pauseTorrents([torrent.hash])
+											: resumeTorrents([torrent.hash])
 									}
 								>
 									{isActive ? (
@@ -1135,10 +1190,7 @@ export function TorrentsView() {
 										size="icon"
 										className="h-10 w-10 flex-shrink-0"
 										onClick={() =>
-											forceStartMutation.mutate({
-												hashes: [torrent.hash],
-												forceStart: !isForced,
-											})
+											setForceStart([torrent.hash], !isForced)
 										}
 										title={
 											isForced ? t("common.disableForceStart") : t("common.enableForceStart")
@@ -1222,10 +1274,10 @@ export function TorrentsView() {
 						torrent={detailTorrent}
 						open={!!detailTorrent}
 						onOpenChange={(open) => !open && setDetailHash(null)}
-						onPause={(hash) => pauseMutation.mutate([hash])}
-						onResume={(hash) => resumeMutation.mutate([hash])}
+						onPause={(hash) => pauseTorrents([hash])}
+						onResume={(hash) => resumeTorrents([hash])}
 						onForceStartChange={(hash, forceStart) =>
-							forceStartMutation.mutate({ hashes: [hash], forceStart })
+							setForceStart([hash], forceStart)
 						}
 						onDelete={(hash, deleteFiles) => requestDelete([hash], deleteFiles)}
 					/>
