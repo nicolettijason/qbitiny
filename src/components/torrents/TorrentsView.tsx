@@ -724,29 +724,77 @@ export function TorrentsView() {
 				</Button>
 			</div>
 
+			{/* Floating selection bar: it must not push the list down, or the
+			    rows would move between the two clicks of a double-click. */}
 			{selected.size > 0 && (
-				<div className="flex items-center gap-2 p-2 bg-muted rounded-lg overflow-x-auto">
-					<span className="text-sm whitespace-nowrap">
+				<div
+					role="toolbar"
+					aria-label={tp("torrents.selected", selected.size)}
+					className="fixed z-30 bottom-20 md:bottom-6 left-1/2 md:left-[calc(50%+6rem)] -translate-x-1/2 max-w-[calc(100vw-2rem)] md:max-w-[calc(100vw-15rem)] flex items-center gap-1 p-1.5 pl-3 rounded-xl border bg-popover text-popover-foreground shadow-lg overflow-x-auto animate-in fade-in-0 slide-in-from-bottom-2"
+				>
+					<span className="text-sm font-medium whitespace-nowrap mr-1">
 						{tp("torrents.selected", selected.size)}
 					</span>
-					<Button variant="ghost" size="sm" onClick={handleResume}>
-						<Play className="h-4 w-4 mr-1" /> {t("common.resume")}
+					<Button
+						variant="ghost"
+						size="sm"
+						title={t("common.resume")}
+						aria-label={t("common.resume")}
+						onClick={handleResume}
+					>
+						<Play className="h-4 w-4" />
+						<span className="hidden sm:inline">{t("common.resume")}</span>
 					</Button>
 					<Button
 						variant="ghost"
 						size="sm"
+						title={t("common.forceStart")}
+						aria-label={t("common.forceStart")}
 						onClick={() => handleForceStart(true)}
 					>
-						<FastForward className="h-4 w-4 mr-1" /> {t("common.forceStart")}
+						<FastForward className="h-4 w-4" />
+						<span className="hidden sm:inline">{t("common.forceStart")}</span>
 					</Button>
-					<Button variant="ghost" size="sm" onClick={handlePause}>
-						<Pause className="h-4 w-4 mr-1" /> {t("common.pause")}
+					<Button
+						variant="ghost"
+						size="sm"
+						title={t("common.pause")}
+						aria-label={t("common.pause")}
+						onClick={handlePause}
+					>
+						<Pause className="h-4 w-4" />
+						<span className="hidden sm:inline">{t("common.pause")}</span>
 					</Button>
-					<Button variant="ghost" size="sm" onClick={() => handleDelete(false)}>
-						<Trash2 className="h-4 w-4 mr-1" /> {t("common.delete")}
+					<Button
+						variant="ghost"
+						size="sm"
+						title={t("common.delete")}
+						aria-label={t("common.delete")}
+						onClick={() => handleDelete(false)}
+					>
+						<Trash2 className="h-4 w-4" />
+						<span className="hidden sm:inline">{t("common.delete")}</span>
 					</Button>
-					<Button variant="ghost" size="sm" onClick={() => handleDelete(true)}>
-						<Trash2 className="h-4 w-4 mr-1" /> {t("common.deleteWithFiles")}
+					<Button
+						variant="ghost"
+						size="sm"
+						title={t("common.deleteWithFiles")}
+						aria-label={t("common.deleteWithFiles")}
+						className="text-destructive hover:text-destructive"
+						onClick={() => handleDelete(true)}
+					>
+						<Trash2 className="h-4 w-4" />
+						<span className="hidden sm:inline">{t("common.deleteWithFiles")}</span>
+					</Button>
+					<Button
+						variant="ghost"
+						size="icon"
+						className="h-8 w-8 shrink-0"
+						onClick={clearSelection}
+						title={t("shortcuts.clearSelection")}
+						aria-label={t("shortcuts.clearSelection")}
+					>
+						<X className="h-4 w-4" />
 					</Button>
 				</div>
 			)}
@@ -1128,6 +1176,8 @@ export function TorrentsView() {
 					);
 				})}
 			</div>
+
+			{selected.size > 0 && <div className="h-14" aria-hidden="true" />}
 
 			{/* Pagination */}
 			{totalPages > 1 && (
