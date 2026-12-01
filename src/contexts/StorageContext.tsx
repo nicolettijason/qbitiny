@@ -17,7 +17,6 @@ import { defaultPreferences, defaultTorrentListDefaults } from "@/constants";
 const STORAGE_KEYS: Record<StorageKey, string> = {
 	qbitUser: "qbit_user",
 	qbitPass: "qbit_pass",
-	qbitwebberSizeUnit: "qbitwebber_sizeUnit",
 	qbitwebberInteractiveTabTitle: "qbitwebber_interactiveTabTitle",
 	qbitwebberTableViewSettings: "qbitwebber_tableViewSettings",
 	qbitinyTorrentListDefaults: "qbitiny_torrentListDefaults",
@@ -33,9 +32,6 @@ interface StorageContextType {
 	setQbitPass: (value: string) => void;
 
 	// Preferences
-	qbitwebberSizeUnit: string;
-	setQbitwebberSizeUnit: (value: string) => void;
-
 	qbitwebberInteractiveTabTitle: boolean;
 	setQbitwebberInteractiveTabTitle: (value: boolean) => void;
 
@@ -73,9 +69,6 @@ export function StorageProvider({ children }: { children: ReactNode }) {
 	);
 
 	// Preferences states
-	const [qbitwebberSizeUnit, setQbitwebberSizeUnitState] = useState<string>(
-		() => readLocalStorage(STORAGE_KEYS.qbitwebberSizeUnit) || "B",
-	);
 	const [qbitwebberInteractiveTabTitle, setQbitwebberInteractiveTabTitleState] =
 		useState<boolean>(
 			() =>
@@ -130,15 +123,6 @@ export function StorageProvider({ children }: { children: ReactNode }) {
 			else localStorage.removeItem(STORAGE_KEYS.qbitPass);
 		} catch (error) {
 			console.error("Error saving qbitPass to storage:", error);
-		}
-	}, []);
-
-	const setQbitwebberSizeUnit = useCallback((value: string) => {
-		setQbitwebberSizeUnitState(value);
-		try {
-			localStorage.setItem(STORAGE_KEYS.qbitwebberSizeUnit, value);
-		} catch (error) {
-			console.error("Error saving qbitwebberSizeUnit to storage:", error);
 		}
 	}, []);
 
@@ -208,8 +192,6 @@ export function StorageProvider({ children }: { children: ReactNode }) {
 			setQbitUser,
 			qbitPass,
 			setQbitPass,
-			qbitwebberSizeUnit,
-			setQbitwebberSizeUnit,
 			qbitwebberInteractiveTabTitle,
 			setQbitwebberInteractiveTabTitle,
 			qbitwebberTableViewSettings,
@@ -224,8 +206,6 @@ export function StorageProvider({ children }: { children: ReactNode }) {
 			setQbitUser,
 			qbitPass,
 			setQbitPass,
-			qbitwebberSizeUnit,
-			setQbitwebberSizeUnit,
 			qbitwebberInteractiveTabTitle,
 			setQbitwebberInteractiveTabTitle,
 			qbitwebberTableViewSettings,

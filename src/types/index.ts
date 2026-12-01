@@ -264,7 +264,6 @@ export interface TransferInfo {
 
 export interface Preferences {
 	columns: ColumnsConfig;
-	sizeUnit: "B" | "o";
 	locale: string;
 	save_path: string;
 	temp_path: string;

@@ -8,7 +8,6 @@ import type { LanguagePreference } from "@/i18n";
 export interface StorageValue {
 	qbitUser: string;
 	qbitPass: string;
-	qbitwebberSizeUnit: string;
 	qbitwebberInteractiveTabTitle: boolean;
 	qbitwebberTableViewSettings: Record<string, unknown>;
 	qbitinyTorrentListDefaults: TorrentListDefaults;
