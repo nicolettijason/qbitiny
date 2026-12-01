@@ -116,7 +116,8 @@ Alias d'import : `@/` → `src/`.
 - **Logs** : `/log/main` renvoie le niveau en **entier** (`LogType` : 1 Normal, 2 Info, 4 Warning, 8 Critical), du plus ancien au plus récent.
 - Le **demoClient** doit garder la même interface publique que `QBittorrentClient` : toute nouvelle méthode dans `api.ts` doit être ajoutée aussi dans `demoClient.ts`.
 - `formatDate` affiche au format `jj/mm/aaaa hh:mm:ss`.
-- Polices custom : Silkscreen (titre header), Doto — dans `src/assets/fonts`.
+- Polices custom (`src/assets/fonts`, woff2 sous-ensemble latin) : Silkscreen (logo « qbitiny » du header et du login), Doto (police à points, classe `font-dot`) pour les chiffres « LED » : vitesses globales du header (`SpeedReadout`, avec sparkline de la dernière minute) et chiffres live du dialog de détail, via `DotMatrixValue`. Sous-ensemble regénéré avec `pyftsubset` si un glyphe manque.
+- Couleurs d'état : tokens `--state-downloading|seeding|completed|paused` (+ `--destructive`) dans `index.css`, contraste ≥ 4.5:1 en clair et en sombre ; `getStateColor` / `getStateBarColor` renvoient les classes `text-state-*` / `bg-state-*` (noms littéraux, Tailwind ne génère que ce qu'il trouve).
 
 ## Dette technique connue
 

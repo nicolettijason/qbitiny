@@ -9,7 +9,6 @@ import {
 	File,
 	Files,
 	FolderOpen,
-	HardDrive,
 	Magnet,
 	Pause,
 	Play,
@@ -17,12 +16,9 @@ import {
 	Server,
 	Square,
 	Trash2,
-	TrendingUp,
 	Upload,
 	UserRound,
-	Users,
 	X,
-	Zap,
 } from "lucide-react";
 import { useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
@@ -31,6 +27,7 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import "flag-icons/css/flag-icons.min.css";
 
 import { Button } from "@/components/ui/button";
+import { DotMatrixValue } from "@/components/DotMatrixValue";
 import { useStoragePreferences } from "@/hooks/useStoragePreferences";
 import { toast } from "@/hooks/use-toast";
 import {
@@ -40,6 +37,7 @@ import {
 	formatTime,
 	activateOnKey,
 	getTagStyle,
+	getStateBarColor,
 	getStateColor,
 	getStateLabel,
 	getTrackerStatusColor,
@@ -72,26 +70,32 @@ interface TorrentDetailDialogProps {
 	onDelete: (hash: string, deleteFiles: boolean) => void;
 }
 
-function StatCard({
+/** Live figure of the header strip: dot-matrix value, like the app header. */
+function LiveFigure({
 	icon,
 	label,
-	value,
-	className,
+	text,
 }: {
 	icon: React.ReactNode;
 	label: string;
-	value: React.ReactNode;
-	className?: string;
+	text: string;
 }) {
 	return (
-		<div
-			className={`bg-muted/50 rounded-lg p-3 flex flex-col gap-1 ${className ?? ""}`}
-		>
-			<div className="flex items-center gap-1.5 text-muted-foreground text-[10px] uppercase tracking-wider">
+		<div className="flex flex-col gap-1.5 min-w-0">
+			<span className="flex items-center gap-1.5 text-xs text-muted-foreground">
 				{icon}
 				{label}
-			</div>
-			<div className="text-sm font-medium truncate">{value}</div>
+			</span>
+			<DotMatrixValue text={text} className="text-xl sm:text-2xl" />
+		</div>
+	);
+}
+
+function StatItem({ label, value }: { label: string; value: React.ReactNode }) {
+	return (
+		<div className="min-w-0">
+			<dt className="text-xs text-muted-foreground">{label}</dt>
+			<dd className="text-sm font-medium tabular-nums truncate">{value}</dd>
 		</div>
 	);
 }
@@ -118,7 +122,7 @@ function InfoRow({
 
 	return (
 		<div className="flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-3 py-2 border-b border-border/40 last:border-0">
-			<span className="text-[10px] uppercase tracking-wider text-muted-foreground sm:w-36 flex-shrink-0 leading-5">
+			<span className="text-xs text-muted-foreground sm:w-36 flex-shrink-0 leading-5">
 				{label}
 			</span>
 			<span
@@ -540,9 +544,7 @@ export function TorrentDetailDialog({
 										strokeDasharray={`${2 * Math.PI * 20}`}
 										strokeDashoffset={`${2 * Math.PI * 20 * (1 - torrent.progress)}`}
 										strokeLinecap="round"
-										className={
-											progressPct === 100 ? "text-state-seeding" : "text-primary"
-										}
+										className={stateColor}
 									/>
 								</svg>
 								<span className="absolute inset-0 flex items-center justify-center text-[9px] font-bold">
@@ -595,7 +597,7 @@ export function TorrentDetailDialog({
 						{/* Progress bar */}
 						<div className="mt-3 h-1.5 bg-muted rounded-full overflow-hidden">
 							<div
-								className={`h-full rounded-full transition-all ${progressPct === 100 ? "bg-green-500" : "bg-primary"}`}
+								className={`h-full rounded-full transition-all ${getStateBarColor(torrent.state, torrent.completion_on)}`}
 								style={{ width: `${progressPct}%` }}
 							/>
 						</div>
@@ -604,75 +606,57 @@ export function TorrentDetailDialog({
 					{/* Scrollable content */}
 					<div className="flex-1 overflow-y-auto overscroll-contain">
 						<div className="p-4 space-y-4">
-							{/* Speed / Live stats grid */}
-							<div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-								<StatCard
-									icon={<Download className="h-3 w-3" />}
+							{/* Live figures: what changes while you watch */}
+							<div className="grid grid-cols-3 gap-4 rounded-lg bg-muted/40 px-4 py-3">
+								<LiveFigure
+									icon={<Download className="h-3.5 w-3.5 text-state-downloading" />}
 									label={t("detail.download")}
-									value={
-										<span className="text-state-downloading">
-											{formatSize(torrent.dlspeed, sizeUnit)}/s
-										</span>
-									}
+									text={`${formatSize(torrent.dlspeed, sizeUnit)}/s`}
 								/>
-								<StatCard
-									icon={<Upload className="h-3 w-3" />}
+								<LiveFigure
+									icon={<Upload className="h-3.5 w-3.5 text-state-seeding" />}
 									label={t("detail.upload")}
-									value={
-										<span className="text-state-seeding">
-											{formatSize(torrent.upspeed, sizeUnit)}/s
-										</span>
-									}
+									text={`${formatSize(torrent.upspeed, sizeUnit)}/s`}
 								/>
-								<StatCard
-									icon={<Users className="h-3 w-3" />}
-									label={t("common.seeds")}
-									value={`${torrent.num_seeds} (${torrent.num_complete})`}
-								/>
-								<StatCard
-									icon={<Users className="h-3 w-3" />}
-									label={t("detail.peers")}
-									value={`${torrent.num_leechs} (${torrent.num_incomplete})`}
+								<LiveFigure
+									icon={<Clock className="h-3.5 w-3.5" />}
+									label={t("detail.eta")}
+									text={progressPct === 100 ? "—" : formatTime(torrent.eta)}
 								/>
 							</div>
 
-							{/* Transfer stats */}
-							<div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-								<StatCard
-									icon={<HardDrive className="h-3 w-3" />}
+							{/* Totals */}
+							<dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3 px-1">
+								<StatItem
 									label={t("common.size")}
 									value={formatSize(torrent.size, sizeUnit)}
 								/>
-								<StatCard
-									icon={<Download className="h-3 w-3" />}
+								<StatItem
 									label={t("detail.downloaded")}
 									value={formatSize(torrent.downloaded, sizeUnit)}
 								/>
-								<StatCard
-									icon={<Upload className="h-3 w-3" />}
+								<StatItem
 									label={t("detail.uploaded")}
 									value={formatSize(torrent.uploaded, sizeUnit)}
 								/>
-								<StatCard
-									icon={<TrendingUp className="h-3 w-3" />}
-									label={t("detail.ratio")}
-									value={torrent.ratio.toFixed(3)}
+								<StatItem label={t("detail.ratio")} value={torrent.ratio.toFixed(3)} />
+								<StatItem
+									label={t("common.seeds")}
+									value={`${torrent.num_seeds} (${torrent.num_complete})`}
 								/>
-								<StatCard
-									icon={<Clock className="h-3 w-3" />}
-									label={t("detail.eta")}
-									value={formatTime(torrent.eta)}
+								<StatItem
+									label={t("detail.peers")}
+									value={`${torrent.num_leechs} (${torrent.num_incomplete})`}
 								/>
-								<StatCard
-									icon={<Zap className="h-3 w-3" />}
+								<StatItem
 									label={t("detail.activeTime")}
 									value={formatTime(torrent.time_active)}
 								/>
-							</div>
+							</dl>
 
 							{/* Details */}
 							<div className="rounded-lg border border-border/60 overflow-hidden">
-								<div className="px-3 py-2 bg-muted/40 text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
+								<div className="px-3 py-2 bg-muted/40 text-xs text-muted-foreground font-medium">
 									{t("common.details")}
 								</div>
 								<div className="px-3">
@@ -740,7 +724,7 @@ export function TorrentDetailDialog({
 
 							<div className="rounded-lg border border-border/60 overflow-hidden">
 								<button
-									className="w-full px-3 py-2 bg-muted/40 text-[10px] uppercase tracking-wider text-muted-foreground font-medium flex items-center justify-between hover:bg-muted/60 transition-colors"
+									className="w-full px-3 py-2 bg-muted/40 text-xs text-muted-foreground font-medium flex items-center justify-between hover:bg-muted/60 transition-colors"
 									onClick={() => setShowFiles((v) => !v)}
 									aria-expanded={showFiles}
 								>
@@ -793,7 +777,7 @@ export function TorrentDetailDialog({
 
 							<div className="rounded-lg border border-border/60 overflow-hidden">
 								<button
-									className="w-full px-3 py-2 bg-muted/40 text-[10px] uppercase tracking-wider text-muted-foreground font-medium flex items-center justify-between hover:bg-muted/60 transition-colors"
+									className="w-full px-3 py-2 bg-muted/40 text-xs text-muted-foreground font-medium flex items-center justify-between hover:bg-muted/60 transition-colors"
 									onClick={() => setShowTrackers((v) => !v)}
 									aria-expanded={showTrackers}
 								>
@@ -809,7 +793,7 @@ export function TorrentDetailDialog({
 								</button>
 								{showTrackers && (
 									<div className="overflow-x-auto">
-										<div className="px-3 py-2 border-b border-b-muted/40 text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
+										<div className="px-3 py-2 border-b border-b-muted/40 text-xs text-muted-foreground font-medium">
 											<span className="sm:hidden">
 												{t("filters.trackers")}
 												{trackersInfo && trackersInfo.length > 0
@@ -856,7 +840,7 @@ export function TorrentDetailDialog({
 
 							<div className="rounded-lg border border-border/60 overflow-hidden">
 								<button
-									className="w-full px-3 py-2 bg-muted/40 text-[10px] uppercase tracking-wider text-muted-foreground font-medium flex items-center justify-between hover:bg-muted/60 transition-colors"
+									className="w-full px-3 py-2 bg-muted/40 text-xs text-muted-foreground font-medium flex items-center justify-between hover:bg-muted/60 transition-colors"
 									onClick={() => setShowPeers((v) => !v)}
 									aria-expanded={showPeers}
 								>
@@ -872,7 +856,7 @@ export function TorrentDetailDialog({
 								</button>
 								{showPeers && (
 									<>
-										<div className="px-3 py-2 border-b border-b-muted/40 text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
+										<div className="px-3 py-2 border-b border-b-muted/40 text-xs text-muted-foreground font-medium">
 											{peersInfo?.peers ? (
 												<div className="flex items-center justify-between">
 													<span className="w-1/3">IP</span>
@@ -924,7 +908,7 @@ export function TorrentDetailDialog({
 							{torrent.magnet_uri && (
 								<div className="rounded-lg border border-border/60 overflow-hidden">
 									<button
-										className="w-full px-3 py-2 bg-muted/40 text-[10px] uppercase tracking-wider text-muted-foreground font-medium flex items-center justify-between hover:bg-muted/60 transition-colors"
+										className="w-full px-3 py-2 bg-muted/40 text-xs text-muted-foreground font-medium flex items-center justify-between hover:bg-muted/60 transition-colors"
 										onClick={() => setShowMagnet((v) => !v)}
 									aria-expanded={showMagnet}
 									>
