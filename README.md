@@ -26,6 +26,16 @@ Download the `qbitiny-vX.Y.Z.zip` archive from the [latest release](https://gith
 
 Alternatively, clone this repository, run `npm install && npm run build`, and point the alternative Web UI path to the generated `release/qbitiny` folder.
 
+### Automatic updates (Docker)
+
+Run [`qbitiny-updater`](updater/README.md) next to qBittorrent: it installs qbitiny in the folder you give it (`QBITINY_PATH`, required) and replaces it when a new release is published.
+
+```bash
+docker run -d --name qbitiny-updater --restart unless-stopped \
+  -v /path/on/host/qbitiny:/qbitiny -e QBITINY_PATH=/qbitiny \
+  ghcr.io/nicolettijason/qbitiny-updater:latest
+```
+
 ## Development
 
 In development, the Vite server proxies API requests under `/api` to the qBittorrent backend.
