@@ -51,7 +51,9 @@ hooks/useApi.ts          Hooks React Query (queries + mutations) autour de qbitC
                          useTorrents() = synchro incrémentale via /sync/maindata
 hooks/useAuth.tsx        AuthContext : restauration de session au démarrage, login/logout, « Remember me »
 contexts/StorageContext  Unique point d'accès à localStorage (user, pass mémorisé, préférences UI)
-hooks/useStoragePreferences.ts  Façade simplifiée de StorageContext (sizeUnit, colonnes, titre onglet)
+hooks/useStoragePreferences.ts  Façade simplifiée de StorageContext (colonnes, titre onglet) ;
+                                `sizeUnit` = symbole de l'octet selon la langue (clé i18n `units.byte` :
+                                « B » en anglais, « o » en français), plus un réglage
 hooks/useSettingsPreferences.ts Chargement/sauvegarde des préférences qBittorrent par section
 hooks/useTorrentListState.ts    Sélection, recherche, filtres (état/catégorie/tracker), tri, pagination
                                 de la liste de torrents (utilisé par TorrentsView). L'état initial
@@ -109,7 +111,7 @@ Alias d'import : `@/` → `src/`.
 - **localStorage** : toujours passer par `StorageContext` / `useStoragePreferences`. Seule exception : `VersionCheckDialog` (clé `qbitiny_dismissed_version`). Ajouter une clé = la déclarer dans `types/storage.ts`, `STORAGE_KEYS` et le contexte.
 - **Tri/filtres par défaut** : clé `qbitiny_torrentListDefaults` (`{ sortField, sortDirection, states, categories, trackers }`, défaut dans `constants.defaultTorrentListDefaults`). Modifiables dans Settings → General ou via « Save sort & filters as default » dans le menu Filters de la liste. Appliqués au chargement de la page et réappliqués dès qu'ils sont modifiés.
 - **`TorrentsView` reste monté** (masqué via `hidden`) quand un autre onglet est actif : recherche, filtres, page, sélection et scroll sont conservés, et le polling des torrents continue en arrière-plan.
-- **Préférences UI vs serveur** : `columns`, `sizeUnit` et les tri/filtres par défaut sont locaux (localStorage) ; le reste de `Preferences` vient de `/api/v2/app/preferences`. `useSettingsPreferences.handleSave(section)` n'envoie que les champs de la section (`general`, `queueing`, `speed`, `connection`).
+- **Préférences UI vs serveur** : `columns` et les tri/filtres par défaut sont locaux (localStorage) ; le reste de `Preferences` vient de `/api/v2/app/preferences`. `useSettingsPreferences.handleSave(section)` n'envoie que les champs de la section (`general`, `queueing`, `speed`, `connection`).
 - **Limites de vitesse** : l'API est en octets/s, l'UI en KiB/s → conversion ×/÷ 1024 au chargement et à la sauvegarde.
 - **États de torrent** : qBittorrent ≥ 5 utilise `stoppedDL/stoppedUP` (start/stop) ; les anciens `pausedDL/pausedUP` sont aussi gérés. Les endpoints utilisés sont `torrents/stop` et `torrents/start` (API v5) même si les méthodes s'appellent `pauseTorrents`/`resumeTorrents`.
 - **Polling React Query** : torrents/trackers/peers/logs 5 s, transfer info 3 s (en arrière-plan seulement si le titre d'onglet dynamique est activé). `staleTime` 5 s, `retry` 1.

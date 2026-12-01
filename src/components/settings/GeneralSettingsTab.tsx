@@ -10,13 +10,6 @@ import {
 	CardTitle,
 } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
 import { Tooltip } from "radix-ui";
 import { Preferences } from "@/types";
 import { qbittorrentLocales } from "@/constants";
@@ -81,26 +74,6 @@ export function GeneralSettingsTab({
 							onChange={(e) => onUpdatePreference("locale", e.target.value)}
 							placeholder="en"
 						/>
-					</div>
-					<div className="space-y-2 w-36">
-						<Label htmlFor="sizeUnit">{t("settings.general.sizeUnit")}</Label>
-						<Select
-							value={preferences.sizeUnit}
-							onValueChange={(value) =>
-								onUpdatePreference(
-									"sizeUnit",
-									value as Preferences["sizeUnit"],
-								)
-							}
-						>
-							<SelectTrigger className="w-full max-w-48">
-								<SelectValue placeholder={t("settings.general.selectSizeUnit")} />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value="B">Bytes (B)</SelectItem>
-								<SelectItem value="o">Octets (o)</SelectItem>
-							</SelectContent>
-						</Select>
 					</div>
 				</div>
 				<div className="space-y-2">

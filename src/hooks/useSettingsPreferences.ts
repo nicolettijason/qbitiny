@@ -50,7 +50,7 @@ const SPEED_FIELDS = new Set<keyof Preferences>(SETTINGS_SECTIONS.speed);
 
 export function useSettingsPreferences() {
 	const { t } = useTranslation();
-	const { sizeUnit, setSizeUnit, tableViewSettings } = useStoragePreferences();
+	const { tableViewSettings } = useStoragePreferences();
 	const [preferences, setPreferences] = useState<Preferences>(
 		defaultPreferences as Preferences,
 	);
@@ -73,7 +73,6 @@ export function useSettingsPreferences() {
 				...defaultPreferences,
 				...prefs,
 				columns: getStoredTableSettings(tableViewSettings),
-				sizeUnit: (sizeUnit as Preferences["sizeUnit"]) || "B",
 				dl_limit:
 					prefs.dl_limit > 0
 						? Math.round(prefs.dl_limit / 1024)
@@ -114,8 +113,6 @@ export function useSettingsPreferences() {
 		setSaving(true);
 		try {
 			const prefsToSave: Record<string, unknown> = {};
-
-			setSizeUnit(preferences.sizeUnit);
 
 			if (section === "table_view") prefsToSave.columns = preferences.columns;
 			const fields: (keyof Preferences)[] =

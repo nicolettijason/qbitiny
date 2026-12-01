@@ -61,7 +61,6 @@ export const defaultPreferences = {
 	bypass_auth_subnet_whitelist_enabled: false,
 	bypass_auth_subnet_whitelist: "",
 	columns,
-	sizeUnit: "B",
 };
 
 export const defaultTorrentListDefaults: TorrentListDefaults = {
