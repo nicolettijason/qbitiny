@@ -14,15 +14,20 @@ function Sparkline({
 	const width = 56;
 	const height = 18;
 	if (samples.length < 2 || max <= 0) {
+		// Nothing moving: a faint dotted line on the text's centre line, so it
+		// does not read as an underline.
 		return (
 			<svg width={width} height={height} aria-hidden="true" className={className}>
 				<line
-					x1="0"
-					x2={width}
-					y1={height - 1}
-					y2={height - 1}
+					x1="1"
+					x2={width - 1}
+					y1={height / 2}
+					y2={height / 2}
 					stroke="currentColor"
-					strokeOpacity="0.35"
+					strokeOpacity="0.4"
+					strokeWidth="1.5"
+					strokeLinecap="round"
+					strokeDasharray="0 4"
 				/>
 			</svg>
 		);
@@ -72,8 +77,11 @@ export function SpeedReadout({
 	history,
 	max,
 	label,
+	idle,
 }: {
 	direction: "down" | "up";
+	/** Speed is 0: the readout is dimmed, like idle speeds in the list. */
+	idle: boolean;
 	speed: string;
 	total: string;
 	history: number[];
@@ -92,19 +100,29 @@ export function SpeedReadout({
 				max={max}
 				className={cn("hidden lg:block", tone)}
 			/>
-			{/* The arrow glyph sits high: drop it onto the figures' centre line. */}
-			<span
-				className={cn("font-bold text-sm leading-none translate-y-px", tone)}
-				aria-hidden="true"
+			{/* Arrow and figure stay together; the fixed width (from sm up) keeps
+			    the header from shifting as digits change, with the spare room
+			    after the unit instead of between the arrow and the figure. */}
+			<div
+				className={cn(
+					"flex items-center gap-1.5 sm:min-w-[7.5rem]",
+					idle && "opacity-55",
+				)}
 			>
-				{direction === "down" ? "↓" : "↑"}
-			</span>
-			<span className="sr-only">{label}</span>
-			<DotMatrixValue
-				text={speed}
-				className="text-[15px] sm:text-[17px] tabular-nums min-w-[4ch] text-right"
-				unitClassName="text-[10px] sm:text-xs"
-			/>
+				{/* The arrow glyph sits high: drop it onto the figures' centre line. */}
+				<span
+					className={cn("font-bold text-sm leading-none translate-y-px", tone)}
+					aria-hidden="true"
+				>
+					{direction === "down" ? "↓" : "↑"}
+				</span>
+				<span className="sr-only">{label}</span>
+				<DotMatrixValue
+					text={speed}
+					className="text-[15px] sm:text-[17px] tabular-nums"
+					unitClassName="text-[10px] sm:text-xs"
+				/>
+			</div>
 		</div>
 	);
 }
