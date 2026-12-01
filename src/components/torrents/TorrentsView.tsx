@@ -77,6 +77,8 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTranslation } from "@/i18n";
 
+import { DeleteTorrentsDialog, type DeleteRequest } from "./DeleteTorrentsDialog";
+
 const TorrentDetailDialog = lazy(() =>
 	import("./TorrentDetailDialog").then((m) => ({
 		default: m.TorrentDetailDialog,
@@ -175,6 +177,9 @@ export function TorrentsView() {
 	// The detail dialog is lazy-loaded on first open, then stays mounted so
 	// its close animation still plays.
 	const [detailDialogLoaded, setDetailDialogLoaded] = useState(false);
+	const [deleteRequest, setDeleteRequest] = useState<DeleteRequest | null>(
+		null,
+	);
 	if (detailTorrent && !detailDialogLoaded) setDetailDialogLoaded(true);
 	const {
 		sizeUnit,
@@ -239,9 +244,18 @@ export function TorrentsView() {
 		clearSelection();
 	};
 
-	const handleDelete = (deleteFiles: boolean) => {
-		deleteMutation.mutate({ hashes: Array.from(selected), deleteFiles });
-		clearSelection();
+	// Every removal asks for confirmation first (see DeleteTorrentsDialog).
+	const requestDelete = (hashes: string[], deleteFiles: boolean) =>
+		setDeleteRequest({ hashes, deleteFiles });
+
+	const handleDelete = (deleteFiles: boolean) =>
+		requestDelete(Array.from(selected), deleteFiles);
+
+	const confirmDelete = (hashes: string[], deleteFiles: boolean) => {
+		deleteMutation.mutate({ hashes, deleteFiles });
+		if (hashes.some((hash) => selected.has(hash))) clearSelection();
+		if (detailHash && hashes.includes(detailHash)) setDetailHash(null);
+		setDeleteRequest(null);
 	};
 
 	const orderedFields = Object.keys(tableSettings).sort((a, b) => {
@@ -617,7 +631,7 @@ export function TorrentsView() {
 						size="sm"
 						onClick={() => handleForceStart(true)}
 					>
-						<Play className="h-4 w-4 mr-1" /> {t("common.forceStart")}
+						<FastForward className="h-4 w-4 mr-1" /> {t("common.forceStart")}
 					</Button>
 					<Button variant="ghost" size="sm" onClick={handlePause}>
 						<Pause className="h-4 w-4 mr-1" /> {t("common.pause")}
@@ -795,23 +809,13 @@ export function TorrentsView() {
 															</DropdownMenuItem>
 															<div className="h-px bg-border my-1" />
 															<DropdownMenuItem
-																onClick={() =>
-																	deleteMutation.mutate({
-																		hashes: [torrent.hash],
-																		deleteFiles: false,
-																	})
-																}
+																onClick={() => requestDelete([torrent.hash], false)}
 															>
 																<Trash2 className="h-4 w-4 mr-2" />
 																{t("common.delete")}
 															</DropdownMenuItem>
 															<DropdownMenuItem
-																onClick={() =>
-																	deleteMutation.mutate({
-																		hashes: [torrent.hash],
-																		deleteFiles: true,
-																	})
-																}
+																onClick={() => requestDelete([torrent.hash], true)}
 																className="text-destructive"
 															>
 																<Trash2 className="h-4 w-4 mr-2" />
@@ -985,40 +989,15 @@ export function TorrentsView() {
 											<Magnet className="h-3.5 w-3.5" />
 										</Button>
 									)}
-									<DropdownMenu>
-										<DropdownMenuTrigger asChild>
-											<Button
-												variant="ghost"
-												size="icon"
-												className="h-7 w-7 hover:text-destructive"
-											>
-												<Trash2 className="h-3.5 w-3.5" />
-											</Button>
-										</DropdownMenuTrigger>
-										<DropdownMenuContent align="end">
-											<DropdownMenuItem
-												onClick={() =>
-													deleteMutation.mutate({
-														hashes: [torrent.hash],
-														deleteFiles: false,
-													})
-												}
-											>
-												{t("torrents.deleteTorrent")}
-											</DropdownMenuItem>
-											<DropdownMenuItem
-												onClick={() =>
-													deleteMutation.mutate({
-														hashes: [torrent.hash],
-														deleteFiles: true,
-													})
-												}
-												className="text-destructive"
-											>
-												{t("common.deleteWithFiles")}
-											</DropdownMenuItem>
-										</DropdownMenuContent>
-									</DropdownMenu>
+									<Button
+										variant="ghost"
+										size="icon"
+										className="h-7 w-7 hover:text-destructive"
+										onClick={() => requestDelete([torrent.hash], false)}
+										title={t("common.delete")}
+									>
+										<Trash2 className="h-3.5 w-3.5" />
+									</Button>
 								</div>
 							</div>
 						</div>
@@ -1067,12 +1046,17 @@ export function TorrentsView() {
 						onForceStartChange={(hash, forceStart) =>
 							forceStartMutation.mutate({ hashes: [hash], forceStart })
 						}
-						onDelete={(hash, deleteFiles) =>
-							deleteMutation.mutate({ hashes: [hash], deleteFiles })
-						}
+						onDelete={(hash, deleteFiles) => requestDelete([hash], deleteFiles)}
 					/>
 				</Suspense>
 			)}
+
+			<DeleteTorrentsDialog
+				request={deleteRequest}
+				torrents={torrents}
+				onCancel={() => setDeleteRequest(null)}
+				onConfirm={confirmDelete}
+			/>
 		</div>
 	);
 }

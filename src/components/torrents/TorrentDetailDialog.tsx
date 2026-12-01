@@ -66,6 +66,7 @@ interface TorrentDetailDialogProps {
 	onPause: (hash: string) => void;
 	onResume: (hash: string) => void;
 	onForceStartChange: (hash: string, forceStart: boolean) => void;
+	/** Asks for a delete: the parent shows the confirmation dialog. */
 	onDelete: (hash: string, deleteFiles: boolean) => void;
 }
 
@@ -429,9 +430,6 @@ export function TorrentDetailDialog({
 	onDelete,
 }: TorrentDetailDialogProps) {
 	const { t, tp } = useTranslation();
-	const [showDeleteConfirm, setShowDeleteConfirm] = useState<null | boolean>(
-		null,
-	);
 	const [showMagnet, setShowMagnet] = useState(false);
 	const [showFiles, setShowFiles] = useState(false);
 	const [showPeers, setShowPeers] = useState(false);
@@ -946,101 +944,74 @@ export function TorrentDetailDialog({
 
 				{/* Footer actions */}
 				<div className="flex-shrink-0 px-4 py-3 border-t border-border/60 bg-muted/20">
-					{showDeleteConfirm !== null ? (
-						<div className="flex items-center gap-2 flex-wrap">
-							<span className="text-sm text-muted-foreground flex-1">
-								{showDeleteConfirm
-									? t("detail.deleteWithFilesConfirm")
-									: t("detail.deleteConfirm")}
-							</span>
+					<div className="flex items-center justify-between flex-wrap gap-x-2 gap-y-4">
+						<div className="flex items-center gap-2 flex-1">
 							<Button
-								variant="destructive"
 								size="sm"
+								variant={isActive ? "outline" : "default"}
 								onClick={() => {
-									onDelete(torrent.hash, showDeleteConfirm);
-									setShowDeleteConfirm(null);
-									onOpenChange(false);
+									if (isActive) {
+										onPause(torrent.hash);
+									} else {
+										onResume(torrent.hash);
+									}
 								}}
+								className="gap-1.5"
 							>
-								{t("common.confirm")}
+								{isActive ? (
+									<>
+										<Pause className="h-3.5 w-3.5" />
+										{t("common.pause")}
+									</>
+								) : (
+									<>
+										<Play className="h-3.5 w-3.5" />
+										{t("common.resume")}
+									</>
+								)}
 							</Button>
 							<Button
-								variant="ghost"
 								size="sm"
-								onClick={() => setShowDeleteConfirm(null)}
+								variant={torrent.force_start ? "default" : "outline"}
+								onClick={() => {
+									onForceStartChange(torrent.hash, !torrent.force_start);
+								}}
+								className="gap-1.5"
 							>
-								{t("common.cancel")}
+								{!torrent.force_start ? (
+									<>
+										<FastForward className="h-3.5 w-3.5" />
+										{t("common.forceStart")}
+									</>
+								) : (
+									<>
+										<Rewind className="h-3.5 w-3.5" />
+										{t("common.disableForceStart")}
+									</>
+								)}
 							</Button>
 						</div>
-					) : (
-						<div className="flex items-center justify-between flex-wrap gap-x-2 gap-y-4">
-							<div className="flex items-center gap-2 flex-1">
-								<Button
-									size="sm"
-									variant={isActive ? "outline" : "default"}
-									onClick={() => {
-										if (isActive) {
-											onPause(torrent.hash);
-										} else {
-											onResume(torrent.hash);
-										}
-									}}
-									className="gap-1.5"
-								>
-									{isActive ? (
-										<>
-											<Pause className="h-3.5 w-3.5" />
-											{t("common.pause")}
-										</>
-									) : (
-										<>
-											<Play className="h-3.5 w-3.5" />
-											{t("common.resume")}
-										</>
-									)}
-								</Button>
-								<Button
-									size="sm"
-									variant={torrent.force_start ? "default" : "outline"}
-									onClick={() => {
-										onForceStartChange(torrent.hash, !torrent.force_start);
-									}}
-									className="gap-1.5"
-								>
-									{!torrent.force_start ? (
-										<>
-											<FastForward className="h-3.5 w-3.5" />
-											{t("common.forceStart")}
-										</>
-									) : (
-										<>
-											<Rewind className="h-3.5 w-3.5" />
-											{t("common.disableForceStart")}
-										</>
-									)}
-								</Button>
-							</div>
-							<div className="flex items-center gap-2">
-								<Button
-									size="sm"
-									variant="outline"
-									onClick={() => setShowDeleteConfirm(false)}
-									className="gap-1.5 text-destructive hover:text-destructive border-destructive/30 hover:border-destructive/60"
-								>
-									<Trash2 className="h-3.5 w-3.5" />
-									{t("common.delete")}
-								</Button>
-								<Button
-									size="sm"
-									variant="destructive"
-									onClick={() => setShowDeleteConfirm(true)}
-									className="gap-1.5"
-								>
-									<Trash2 className="h-3.5 w-3.5" />{t("detail.plusFiles")}
-								</Button>
-							</div>
+						<div className="flex items-center gap-2">
+							<Button
+								size="sm"
+								variant="outline"
+								onClick={() => onDelete(torrent.hash, false)}
+								className="gap-1.5 text-destructive hover:text-destructive border-destructive/30 hover:border-destructive/60"
+							>
+								<Trash2 className="h-3.5 w-3.5" />
+								{t("common.delete")}
+							</Button>
+							<Button
+								size="sm"
+								variant="destructive"
+								onClick={() => onDelete(torrent.hash, true)}
+								className="gap-1.5"
+							>
+								<Trash2 className="h-3.5 w-3.5" />
+								{t("common.deleteWithFiles")}
+							</Button>
 						</div>
-					)}
+					</div>
 				</div>
 			</div>
 		</div>
