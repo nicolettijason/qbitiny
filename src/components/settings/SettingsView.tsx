@@ -79,8 +79,10 @@ export function SettingsView() {
 		);
 	}
 
-	// Mobile: tabs keep their width and the list scrolls instead of overlapping.
-	const triggerClass = "flex-none px-3 sm:flex-1";
+	// Five equal columns, no scrolling: on narrow screens the labels get
+	// smaller and may wrap onto two lines ("File d'attente") instead.
+	const triggerClass =
+		"min-w-0 h-auto py-1.5 px-1 sm:px-2 text-xs sm:text-sm whitespace-normal leading-tight text-center";
 
 	const tabLabel = (tab: SettingsTab) => (
 		<>
@@ -100,7 +102,7 @@ export function SettingsView() {
 	return (
 		<div className="max-w-4xl mx-auto space-y-4">
 			<Tabs defaultValue="general" className="w-full">
-				<TabsList className="flex w-full justify-start overflow-x-auto sm:grid sm:grid-cols-5">
+				<TabsList className="grid w-full grid-cols-5 group-data-[orientation=horizontal]/tabs:h-auto">
 					<TabsTrigger value="general" className={triggerClass}>{tabLabel("general")}</TabsTrigger>
 					<TabsTrigger value="queueing" className={triggerClass}>{tabLabel("queueing")}</TabsTrigger>
 					<TabsTrigger value="speed" className={triggerClass}>{tabLabel("speed")}</TabsTrigger>
