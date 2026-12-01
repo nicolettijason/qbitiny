@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { qbitClient } from "@/lib/api";
-import type { Torrent } from "@/types";
+import type { AddTorrentOptions, Preferences, Torrent } from "@/types";
 
 export function useAppVersion() {
 	return useQuery({
@@ -122,31 +122,39 @@ export function useTorrentPeers(hash: string, isEnabled = true) {
 	});
 }
 
-export function useAddTorrent() {
+export function useAddTorrents() {
 	const queryClient = useQueryClient();
 
 	return useMutation({
 		mutationFn: ({
-			url,
-			file,
-			savePath,
-			category,
-		}: {
-			url?: string;
-			file?: File;
-			savePath?: string;
-			category?: string;
-		}) => {
-			if (url) {
-				return qbitClient.addTorrentUrl(url, { savePath, category });
-			} else if (file) {
-				return qbitClient.addTorrentFile(file, { savePath, category });
-			}
-			throw new Error("Either url or file must be provided");
-		},
+			urls = [],
+			files = [],
+			...options
+		}: { urls?: string[]; files?: File[] } & AddTorrentOptions) =>
+			qbitClient.addTorrents(urls, files, options),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["torrents"] });
+			queryClient.invalidateQueries({ queryKey: ["categories"] });
 		},
+	});
+}
+
+export function useCategories() {
+	return useQuery({
+		queryKey: ["categories"],
+		queryFn: () => qbitClient.getCategories(),
+		enabled: !!qbitClient.isConfigured(),
+		staleTime: 60_000,
+	});
+}
+
+/** qBittorrent preferences, for defaults shown outside the settings. */
+export function useServerPreferences() {
+	return useQuery({
+		queryKey: ["preferences"],
+		queryFn: () => qbitClient.getPreferences() as Promise<Partial<Preferences>>,
+		enabled: !!qbitClient.isConfigured(),
+		staleTime: 60_000,
 	});
 }
 

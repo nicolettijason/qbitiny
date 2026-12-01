@@ -9,6 +9,8 @@ import type {
 	MainData,
 	TransferInfo,
 	TorrentPeersResponse,
+	AddTorrentOptions,
+	TorrentCategory,
 } from "@/types";
 import { LogType } from "@/types";
 
@@ -56,7 +58,7 @@ class DemoQBittorrentClient {
 	}
 
 	async getPreferences(): Promise<Record<string, unknown>> {
-		return { locale: "en" };
+		return { locale: "en", save_path: "/downloads", auto_tmm_enabled: false };
 	}
 
 	// eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -444,17 +446,19 @@ class DemoQBittorrentClient {
 		];
 	}
 
-	// eslint-disable-next-line @typescript-eslint/no-unused-vars
-	async addTorrentUrl(
-		_url: string,
-		_options?: { savePath?: string; category?: string },
+	async addTorrents(
+		_urls: string[],
+		_files: File[],
+		_options: AddTorrentOptions = {},
 	): Promise<void> {}
 
-	// eslint-disable-next-line @typescript-eslint/no-unused-vars
-	async addTorrentFile(
-		_file: File,
-		_options?: { savePath?: string; category?: string },
-	): Promise<void> {}
+	async getCategories(): Promise<Record<string, TorrentCategory>> {
+		return {
+			Movies: { name: "Movies", savePath: "/downloads/movies" },
+			Music: { name: "Music", savePath: "/downloads/music" },
+			Software: { name: "Software", savePath: "" },
+		};
+	}
 
 	// eslint-disable-next-line @typescript-eslint/no-unused-vars
 	async deleteTorrents(
