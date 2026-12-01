@@ -92,7 +92,11 @@ export function SpeedReadout({
 				max={max}
 				className={cn("hidden lg:block", tone)}
 			/>
-			<span className={cn("font-bold text-sm leading-none", tone)} aria-hidden="true">
+			{/* The arrow glyph sits high: drop it onto the figures' centre line. */}
+			<span
+				className={cn("font-bold text-sm leading-none translate-y-px", tone)}
+				aria-hidden="true"
+			>
 				{direction === "down" ? "↓" : "↑"}
 			</span>
 			<span className="sr-only">{label}</span>

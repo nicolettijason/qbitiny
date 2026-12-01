@@ -116,16 +116,20 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
 		<div className="min-h-screen bg-background">
 			{/* Header */}
 			<header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-				<div className="flex h-14 items-center justify-between px-4">
+				{/* Logo | speeds | controls. Desktop: a 1fr/auto/1fr grid keeps the
+				    speeds centred in the header; mobile: equal gaps between the three. */}
+				<div className="flex h-14 items-center justify-between gap-3 px-4 md:grid md:grid-cols-[1fr_auto_1fr]">
 					<h1
-						className="font-normal leading-none text-lg sm:text-2xl"
+						// Silkscreen's ink sits low in its line box: lift it onto the
+						// header's centre line, level with the icons and figures.
+						className="font-normal leading-none text-lg sm:text-2xl -translate-y-px sm:-translate-y-[1.5px]"
 						style={{ fontFamily: "Silkscreen" }}
 					>
 						qbitiny
 					</h1>
 
 					{/* Transfer stats */}
-					<div className="flex items-center gap-3">
+					<div className="flex items-center justify-center">
 						{transferInfo ? (
 							<div className="flex items-center gap-3 sm:gap-5">
 								<SpeedReadout
@@ -148,6 +152,9 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
 						) : (
 							<Loader2 className="animate-spin h-5 w-5 text-muted-foreground" />
 						)}
+					</div>
+
+					<div className="flex items-center justify-end gap-1">
 						{/* Alternative speed limits toggle */}
 						<Button
 							variant={altSpeedLimits ? "secondary" : "ghost"}
