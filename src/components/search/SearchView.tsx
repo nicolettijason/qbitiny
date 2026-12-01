@@ -240,12 +240,14 @@ export function SearchView() {
 				<CardContent className="py-2">
 					<form onSubmit={handleSearch} className="flex gap-2">
 						<Input
+							type="search"
+							aria-label={t("search.placeholder")}
 							placeholder={t("search.placeholder")}
 							value={query}
 							onChange={(e) => setQuery(e.target.value)}
 							required
 						/>
-						<Button type="submit" disabled={isSearching}>
+						<Button type="submit" disabled={isSearching} aria-label={t("search.title")}>
 							{isSearching ? (
 								<Loader2 className="h-4 w-4 animate-spin" />
 							) : (
@@ -404,6 +406,7 @@ export function SearchView() {
 																		e.stopPropagation();
 																		setSelectedResult(result);
 																	}}
+																	aria-label={t("common.download")}
 																>
 																	<Download className="h-4 w-4" />
 																</Button>

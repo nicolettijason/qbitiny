@@ -27,8 +27,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
 	DropdownMenu,
+	DropdownMenuCheckboxItem,
 	DropdownMenuContent,
 	DropdownMenuItem,
+	DropdownMenuLabel,
+	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -66,7 +69,7 @@ import {
 	formatDate,
 	formatSize,
 	formatTime,
-	generateTagColor,
+	getTagStyle,
 	getStateColor,
 	getStateLabel,
 	getStoredTableSettings,
@@ -116,45 +119,34 @@ function SortButton({
 	);
 }
 
-// Checkbox is pointer-events-none: the row's onClick handles the toggle, avoiding a double-toggle bug
-function FilterCheckboxRow({
+// Menu checkbox: keyboard accessible, and the menu stays open on toggle so
+// several filters can be picked in a row.
+function FilterCheckboxItem({
 	label,
 	checked,
 	onToggle,
-	badgeColor,
+	badgeStyle,
 }: {
 	label: string;
 	checked: boolean;
 	onToggle: () => void;
-	badgeColor?: string;
+	badgeStyle?: React.CSSProperties;
 }) {
 	const { t } = useTranslation();
 	return (
-		<div
-			className="flex items-center gap-2 px-2 py-1.5 hover:bg-muted rounded cursor-pointer"
-			onClick={onToggle}
+		<DropdownMenuCheckboxItem
+			checked={checked}
+			onCheckedChange={onToggle}
+			onSelect={(e) => e.preventDefault()}
 		>
-			<Checkbox
-				checked={checked}
-				className="flex-shrink-0 pointer-events-none"
-			/>
-			{badgeColor ? (
-				<span
-					className="text-sm flex-1 rounded px-2 py-0.5"
-					style={{
-						backgroundColor: badgeColor,
-						color: "white",
-						fontSize: "0.75rem",
-					}}
-				>
+			{badgeStyle ? (
+				<span className="text-xs rounded px-2 py-0.5" style={badgeStyle}>
 					{label}
 				</span>
 			) : (
-				<span className="text-sm flex-1 truncate">
-					{label || t("filters.noCategory")}
-				</span>
+				<span className="truncate">{label || t("filters.noCategory")}</span>
 			)}
-		</div>
+		</DropdownMenuCheckboxItem>
 	);
 }
 
@@ -304,13 +296,13 @@ export function TorrentsView() {
 			),
 			dlspeed: (torrent) => (
 				<div className="flex items-center gap-1">
-					<Download className="h-3 w-3 text-blue-500" />
+					<Download className="h-3 w-3 text-state-downloading" />
 					{formatSize(torrent.dlspeed, sizeUnit)}/s
 				</div>
 			),
 			upspeed: (torrent) => (
 				<div className="flex items-center gap-1">
-					<Upload className="h-3 w-3 text-green-500" />
+					<Upload className="h-3 w-3 text-state-seeding" />
 					{formatSize(torrent.upspeed, sizeUnit)}/s
 				</div>
 			),
@@ -355,10 +347,7 @@ export function TorrentsView() {
 			category: (torrent) => (
 				<span
 					className="text-sm rounded-lg px-2 py-1"
-					style={{
-						backgroundColor: generateTagColor(torrent.category),
-						color: torrent.category ? "white" : "inherit",
-					}}
+					style={getTagStyle(torrent.category)}
 				>
 					{torrent.category || "--"}
 				</span>
@@ -499,7 +488,9 @@ export function TorrentsView() {
 				<div className="relative flex-1">
 					<Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
 					<input
-						className="w-full h-10 pl-9 pr-8 py-2 text-sm rounded-md border border-input bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+						type="search"
+						aria-label={t("torrents.filterPlaceholder")}
+						className="w-full h-10 pl-9 pr-8 py-2 text-sm rounded-md border border-input bg-background focus:outline-none focus:ring-2 focus:ring-ring [&::-webkit-search-cancel-button]:hidden"
 						placeholder={t("torrents.filterPlaceholder")}
 						value={searchQuery}
 						onChange={(e) => {
@@ -511,6 +502,7 @@ export function TorrentsView() {
 						<button
 							className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
 							onClick={() => setSearchQuery("")}
+							aria-label={t("torrents.clearFilter")}
 						>
 							<X className="h-4 w-4" />
 						</button>
@@ -520,7 +512,12 @@ export function TorrentsView() {
 					<DropdownMenuTrigger asChild className="h-full">
 						<Button
 							variant="outline"
-							className="gap-2 h-10 px-3 focus-visible:outline-none focus-visible:ring-0"
+							className="gap-2 h-10 px-3"
+							aria-label={
+								totalActiveFilters === 0
+									? t("filters.title")
+									: tp("filters.active", totalActiveFilters)
+							}
 						>
 							<Filter className="h-4 w-4" />
 							<span className="hidden sm:inline">
@@ -532,87 +529,74 @@ export function TorrentsView() {
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align="end" className="w-64">
 						{/* State section */}
-						<div className="px-2 py-2">
-							<div className="text-xs font-semibold text-muted-foreground mb-2 px-2">
-								{t("filters.state")}
-							</div>
-							{STATE_FILTERS.map((state) => (
-								<FilterCheckboxRow
-									key={state}
-									label={getStateFilterLabel(state, t)}
-									checked={selectedStates.has(state)}
-									onToggle={() => toggleStateFilter(state)}
-								/>
-							))}
-						</div>
+						<DropdownMenuLabel className="text-xs text-muted-foreground">
+							{t("filters.state")}
+						</DropdownMenuLabel>
+						{STATE_FILTERS.map((state) => (
+							<FilterCheckboxItem
+								key={state}
+								label={getStateFilterLabel(state, t)}
+								checked={selectedStates.has(state)}
+								onToggle={() => toggleStateFilter(state)}
+							/>
+						))}
 
 						{uniqueCategories.length > 0 && (
 							<>
-								<div className="h-px bg-border my-2" />
-								<div className="px-2 py-2">
-									<div className="text-xs font-semibold text-muted-foreground mb-2 px-2">
-										{t("filters.categories")}
-									</div>
-									{uniqueCategories.map((category) => (
-										<FilterCheckboxRow
-											key={category}
-											label={category}
-											checked={selectedCategories.has(category)}
-											onToggle={() =>
-												toggleCategoryFilter(category)
-											}
-											badgeColor={generateTagColor(category)}
+								<DropdownMenuSeparator />
+								<DropdownMenuLabel className="text-xs text-muted-foreground">
+									{t("filters.categories")}
+								</DropdownMenuLabel>
+								{uniqueCategories.map((category) => (
+									<FilterCheckboxItem
+										key={category}
+										label={category}
+										checked={selectedCategories.has(category)}
+										onToggle={() => toggleCategoryFilter(category)}
+										badgeStyle={getTagStyle(category)}
+									/>
+								))}
+							</>
+						)}
+
+						{uniqueTrackers.length > 0 && (
+							<>
+								<DropdownMenuSeparator />
+								<DropdownMenuLabel className="text-xs text-muted-foreground">
+									{t("filters.trackers")}
+								</DropdownMenuLabel>
+								<div className="max-h-40 overflow-y-auto">
+									{uniqueTrackers.map((tracker) => (
+										<FilterCheckboxItem
+											key={tracker}
+											label={tracker}
+											checked={selectedTrackers.has(tracker)}
+											onToggle={() => toggleTrackerFilter(tracker)}
 										/>
 									))}
 								</div>
 							</>
 						)}
 
-						{uniqueTrackers.length > 0 && (
-							<>
-								<div className="h-px bg-border my-2" />
-								<div className="px-2 py-2">
-									<div className="text-xs font-semibold text-muted-foreground mb-2 px-2">
-										{t("filters.trackers")}
-									</div>
-									<div className="max-h-40 overflow-y-auto">
-										{uniqueTrackers.map((tracker) => (
-											<FilterCheckboxRow
-												key={tracker}
-												label={tracker}
-												checked={selectedTrackers.has(tracker)}
-												onToggle={() =>
-													toggleTrackerFilter(tracker)
-												}
-											/>
-										))}
-									</div>
-								</div>
-							</>
-						)}
-
-						<div className="h-px bg-border my-2" />
-						<div className="px-2 py-2 space-y-1">
-							{totalActiveFilters > 0 && (
-								<Button
-									variant="ghost"
-									size="sm"
-									className="w-full text-xs"
-									onClick={resetFilters}
-								>
-									{t("filters.reset")}
-								</Button>
-							)}
-							<Button
-								variant="ghost"
-								size="sm"
-								className="w-full text-xs"
-								onClick={handleSaveAsDefault}
+						<DropdownMenuSeparator />
+						{totalActiveFilters > 0 && (
+							<DropdownMenuItem
+								className="justify-center text-xs"
+								onSelect={(e) => {
+									e.preventDefault();
+									resetFilters();
+								}}
 							>
-								<Save className="h-3.5 w-3.5 mr-1" />
-								{t("filters.saveAsDefault")}
-							</Button>
-						</div>
+								{t("filters.reset")}
+							</DropdownMenuItem>
+						)}
+						<DropdownMenuItem
+							className="justify-center text-xs"
+							onSelect={handleSaveAsDefault}
+						>
+							<Save className="h-3.5 w-3.5" />
+							{t("filters.saveAsDefault")}
+						</DropdownMenuItem>
 					</DropdownMenuContent>
 				</DropdownMenu>
 			</div>
@@ -687,6 +671,7 @@ export function TorrentsView() {
 													sortedTorrents.length > 0
 												}
 												onCheckedChange={handleSelectAll}
+												aria-label={t("torrents.selectAll")}
 											/>
 										</TableHead>
 										{orderedFields.map((field) => {
@@ -696,6 +681,13 @@ export function TorrentsView() {
 												<TableHead
 													key={field}
 													className={field === "name" ? "w-[300px]" : "w-[80px]"}
+													aria-sort={
+														sortField === field
+															? sortDirection === "asc"
+																? "ascending"
+																: "descending"
+															: undefined
+													}
 												>
 													<SortButton
 														field={field}
@@ -726,6 +718,7 @@ export function TorrentsView() {
 														onCheckedChange={(checked) =>
 															handleSelect(torrent.hash, !!checked)
 														}
+														aria-label={t("torrents.select", { name: torrent.name })}
 													/>
 												</TableCell>
 												{orderedFields.map((field) => {
@@ -747,7 +740,8 @@ export function TorrentsView() {
 															<Button
 																variant="ghost"
 																size="icon"
-																className="h-8 w-8 focus-visible:outline-none focus-visible:ring-0"
+																className="h-8 w-8"
+																aria-label={t("torrents.actionsFor", { name: torrent.name })}
 															>
 																<MoreVertical className="h-4 w-4" />
 															</Button>
@@ -865,17 +859,20 @@ export function TorrentsView() {
 										handleSelect(torrent.hash, !!checked)
 									}
 									className="flex-shrink-0"
+									aria-label={t("torrents.select", { name: torrent.name })}
 								/>
-								<p
-									className="font-medium text-sm truncate min-w-0 flex-1 cursor-pointer leading-tight"
+								<button
+									type="button"
+									className="font-medium text-sm truncate min-w-0 flex-1 text-left cursor-pointer leading-tight rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 									onClick={() => setDetailHash(torrent.hash)}
 								>
 									{torrent.name}
-								</p>
+								</button>
 								<Button
 									variant="ghost"
 									size="icon"
-									className="h-8 w-8 flex-shrink-0 rounded-full"
+									className="h-10 w-10 flex-shrink-0 rounded-full"
+									aria-label={isActive ? t("common.pause") : t("common.resume")}
 									onClick={() =>
 										isActive
 											? pauseMutation.mutate([torrent.hash])
@@ -908,10 +905,7 @@ export function TorrentsView() {
 								{torrent.category ? (
 									<span
 										className="rounded px-1.5 py-0.5 font-medium text-[10px]"
-										style={{
-											backgroundColor: generateTagColor(torrent.category),
-											color: "white",
-										}}
+										style={getTagStyle(torrent.category)}
 									>
 										{torrent.category}
 									</span>
@@ -919,16 +913,16 @@ export function TorrentsView() {
 							</div>
 
 							{/* Bottom: speeds + actions */}
-							<div className="flex items-center justify-between border-t border-border/50 px-3 py-1.5">
-								<div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+							<div className="flex items-center justify-between gap-2 border-t border-border/50 pl-3 pr-1">
+								<div className="flex items-center gap-x-3 flex-wrap min-w-0 text-[11px] text-muted-foreground">
 									<span className="flex items-center gap-1">
-										<Download className="h-3 w-3 text-blue-500" />
+										<Download className="h-3 w-3 text-state-downloading" />
 										<span className="tabular-nums">
 											{formatSize(torrent.dlspeed, sizeUnit)}/s
 										</span>
 									</span>
 									<span className="flex items-center gap-1">
-										<Upload className="h-3 w-3 text-green-500" />
+										<Upload className="h-3 w-3 text-state-seeding" />
 										<span className="tabular-nums">
 											{formatSize(torrent.upspeed, sizeUnit)}/s
 										</span>
@@ -944,15 +938,16 @@ export function TorrentsView() {
 									<Button
 										variant="ghost"
 										size="icon"
-										className="h-7 w-7"
+										className="h-10 w-10"
 										onClick={() => setDetailHash(torrent.hash)}
+										aria-label={t("common.details")}
 									>
-										<Eye className="h-3.5 w-3.5" />
+										<Eye className="h-4 w-4" />
 									</Button>
 									<Button
 										variant="ghost"
 										size="icon"
-										className="h-8 w-8 flex-shrink-0 rounded-full"
+										className="h-10 w-10 flex-shrink-0"
 										onClick={() =>
 											forceStartMutation.mutate({
 												hashes: [torrent.hash],
@@ -960,6 +955,9 @@ export function TorrentsView() {
 											})
 										}
 										title={
+											isForced ? t("common.disableForceStart") : t("common.enableForceStart")
+										}
+										aria-label={
 											isForced ? t("common.disableForceStart") : t("common.enableForceStart")
 										}
 									>
@@ -973,21 +971,23 @@ export function TorrentsView() {
 										<Button
 											variant="ghost"
 											size="icon"
-											className="h-7 w-7"
+											className="h-10 w-10"
 											onClick={() => handleCopyMagnet(torrent)}
 											title={t("common.copyMagnet")}
+											aria-label={t("common.copyMagnet")}
 										>
-											<Magnet className="h-3.5 w-3.5" />
+											<Magnet className="h-4 w-4" />
 										</Button>
 									)}
 									<Button
 										variant="ghost"
 										size="icon"
-										className="h-7 w-7 hover:text-destructive"
+										className="h-10 w-10 hover:text-destructive"
 										onClick={() => requestDelete([torrent.hash], false)}
 										title={t("common.delete")}
+										aria-label={t("common.delete")}
 									>
-										<Trash2 className="h-3.5 w-3.5" />
+										<Trash2 className="h-4 w-4" />
 									</Button>
 								</div>
 							</div>
@@ -1008,6 +1008,7 @@ export function TorrentsView() {
 							size="sm"
 							onClick={() => setCurrentPage((p) => p - 1)}
 							disabled={currentPage === 1}
+							aria-label={t("torrents.previousPage")}
 						>
 							<ChevronLeft className="h-4 w-4" />
 						</Button>
@@ -1019,6 +1020,7 @@ export function TorrentsView() {
 							size="sm"
 							onClick={() => setCurrentPage((p) => p + 1)}
 							disabled={currentPage === totalPages}
+							aria-label={t("torrents.nextPage")}
 						>
 							<ChevronRight className="h-4 w-4" />
 						</Button>

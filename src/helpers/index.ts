@@ -1,3 +1,4 @@
+import type { CSSProperties, KeyboardEvent } from "react";
 import { defaultPreferences } from "@/constants";
 import type { TFunction, TranslationKey } from "@/i18n";
 
@@ -72,10 +73,12 @@ export function isStoppedState(state: string): boolean {
 	return state.startsWith("paused") || state.startsWith("stopped");
 }
 
+// State colours are theme tokens (index.css, --state-*) chosen for a 4.5:1
+// contrast on both the light and dark backgrounds.
 export function getStateColor(state: string, completedOn: number): string {
-	if (isStoppedState(state) && completedOn > 0) return "text-green-500";
+	if (isStoppedState(state) && completedOn > 0) return "text-state-completed";
 	if (state === "downloading" || state === "forcedDL" || state === "metaDL")
-		return "text-blue-500";
+		return "text-state-downloading";
 	if (
 		state === "uploading" ||
 		state === "forcedUP" ||
@@ -83,9 +86,9 @@ export function getStateColor(state: string, completedOn: number): string {
 		state === "completed" ||
 		state === "seeding"
 	)
-		return "text-green-500";
-	if (isStoppedState(state)) return "text-yellow-500";
-	if (state === "error") return "text-red-500";
+		return "text-state-seeding";
+	if (isStoppedState(state)) return "text-state-paused";
+	if (state === "error" || state === "missingFiles") return "text-destructive";
 	return "text-muted-foreground";
 }
 
@@ -137,14 +140,14 @@ export function getTrackerStatusLabel(status: number, t: TFunction): string {
 export function getTrackerStatusColor(status: number): string {
 	switch (status) {
 		case 2:
-			return "text-green-500";
+			return "text-state-seeding";
 		case 3:
-			return "text-blue-500";
+			return "text-state-downloading";
 		case 1:
-			return "text-yellow-500";
+			return "text-state-paused";
 		case 4:
 		case 5:
-			return "text-red-500";
+			return "text-destructive";
 		default:
 			return "text-muted-foreground";
 	}
@@ -206,3 +209,69 @@ export const generateTagColor =(tag?: string) => {
 		}
 	}
 };
+
+/** Parses the colours produced by generateTagColor (#rrggbb or hsl()). */
+function parseColor(color: string): [number, number, number] | null {
+	const hex = /^#([0-9a-f]{6})$/i.exec(color);
+	if (hex) {
+		const n = parseInt(hex[1], 16);
+		return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+	}
+	const hsl = /^hsl\((\d+(?:\.\d+)?),\s*(\d+)%,\s*(\d+)%\)$/.exec(color);
+	if (hsl) {
+		const h = Number(hsl[1]);
+		const s = Number(hsl[2]) / 100;
+		const l = Number(hsl[3]) / 100;
+		const k = (n: number) => (n + h / 30) % 12;
+		const a = s * Math.min(l, 1 - l);
+		const f = (n: number) =>
+			l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+		return [f(0) * 255, f(8) * 255, f(4) * 255];
+	}
+	return null;
+}
+
+function relativeLuminance([r, g, b]: [number, number, number]): number {
+	const channel = (c: number) => {
+		const v = c / 255;
+		return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+	};
+	return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+}
+
+const DARK_TEXT = "#111827";
+
+/**
+ * Background + text colour for a category badge: the text is white or near
+ * black, whichever contrasts most with the generated background.
+ */
+export function getTagStyle(tag?: string): CSSProperties | undefined {
+	const backgroundColor = generateTagColor(tag);
+	if (!backgroundColor) return undefined;
+	const rgb = parseColor(backgroundColor);
+	if (!rgb) return { backgroundColor, color: "white" };
+	const lum = relativeLuminance(rgb);
+	const dark = relativeLuminance(parseColor(DARK_TEXT)!);
+	const contrastWhite = 1.05 / (lum + 0.05);
+	const contrastDark = (lum + 0.05) / (dark + 0.05);
+	return {
+		backgroundColor,
+		color: contrastWhite >= contrastDark ? "white" : DARK_TEXT,
+	};
+}
+
+/**
+ * Keyboard support for non-button elements acting as buttons: focusable,
+ * activated with Enter or Space. Spread next to the element's onClick.
+ */
+export function activateOnKey(onActivate: () => void) {
+	return {
+		tabIndex: 0,
+		onKeyDown: (e: KeyboardEvent) => {
+			if (e.key === "Enter" || e.key === " ") {
+				e.preventDefault();
+				onActivate();
+			}
+		},
+	};
+}

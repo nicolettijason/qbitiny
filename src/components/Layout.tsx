@@ -93,6 +93,8 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
 							size="icon"
 							className="md:hidden"
 							onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+							aria-label={t("layout.menu")}
+							aria-expanded={mobileMenuOpen}
 						>
 							{mobileMenuOpen ? (
 								<X className="h-5 w-5" />
@@ -113,7 +115,7 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
 						{transferInfo ? (
 							<div className="flex items-center gap-2 text-xs">
 								<div className="flex items-center gap-1 bg-muted/60 rounded px-2 py-1 text-[10px] sm:text-xs whitespace-nowrap">
-									<span className="text-blue-500 font-bold">↓</span>
+									<span className="text-state-downloading font-bold" aria-hidden="true">↓</span>
 									<span className="font-medium">
 										{transferInfoData?.dlSpeed}
 									</span>
@@ -122,7 +124,7 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
 									</span>
 								</div>
 								<div className="flex items-center gap-1 bg-muted/60 rounded text-[10px] sm:text-xs py-1 px-2 whitespace-nowrap">
-									<span className="text-green-500 font-bold">↑</span>
+									<span className="text-state-seeding font-bold" aria-hidden="true">↑</span>
 									<span className="font-medium">
 										{transferInfoData?.upSpeed}
 									</span>
@@ -150,6 +152,7 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
 									: t("layout.altSpeedOff")
 							}
 							aria-pressed={!!altSpeedLimits}
+							aria-label={t("layout.altSpeed")}
 						>
 							<Turtle className="h-4 w-4" />
 						</Button>
@@ -160,6 +163,7 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
 							className="h-8 w-8 hidden sm:flex"
 							onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
 							title={t("layout.toggleTheme")}
+							aria-label={t("layout.toggleTheme")}
 						>
 							{theme === "dark" ? (
 								<Sun className="h-4 w-4" />
@@ -173,12 +177,13 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
 				{/* Mobile menu */}
 				{mobileMenuOpen && (
 					<div className="md:hidden border-t">
-						<nav className="flex flex-col p-2">
+						<nav className="flex flex-col p-2" aria-label={t("layout.navigation")}>
 							{tabs.map((tab) => (
 								<Button
 									key={tab.id}
 									variant={activeTab === tab.id ? "secondary" : "ghost"}
 									className="justify-start gap-2"
+									aria-current={activeTab === tab.id ? "page" : undefined}
 									onClick={() => {
 										onTabChange(tab.id);
 										setMobileMenuOpen(false);
@@ -225,12 +230,16 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
 			{/* Desktop sidebar + main content */}
 			<div className="flex">
 				{/* Desktop sidebar */}
-				<aside className="hidden md:flex w-48 flex-col border-r p-2 gap-1 sticky top-14 self-start h-[calc(100vh-56px)] overflow-y-auto pb-4">
+				<aside
+					className="hidden md:flex w-48 flex-col border-r p-2 gap-1 sticky top-14 self-start h-[calc(100vh-56px)] overflow-y-auto pb-4"
+					aria-label={t("layout.navigation")}
+				>
 					{tabs.map((tab) => (
 						<Button
 							key={tab.id}
 							variant={activeTab === tab.id ? "secondary" : "ghost"}
 							className="justify-start gap-2"
+							aria-current={activeTab === tab.id ? "page" : undefined}
 							onClick={() => onTabChange(tab.id)}
 						>
 							{tab.icon}
@@ -255,21 +264,25 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
 			</div>
 
 			{/* Mobile bottom nav — all 6 tabs */}
-			<nav className="md:hidden fixed bottom-0 left-0 right-0 border-t bg-background/95 backdrop-blur">
+			<nav
+				className="md:hidden fixed bottom-0 left-0 right-0 border-t bg-background/95 backdrop-blur"
+				aria-label={t("layout.navigation")}
+			>
 				<div className="flex justify-around py-2">
 					{tabs.map((tab) => (
 						<button
 							key={tab.id}
 							className={cn(
-								"flex flex-col items-center gap-1 px-2 py-1 rounded-md cursor-pointer transition-all",
+								"flex flex-col items-center gap-1 px-1 py-1 min-w-11 rounded-md cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
 								activeTab === tab.id
 									? "text-primary"
 									: "text-muted-foreground hover:text-foreground hover:bg-accent hover:brightness-95",
 							)}
 							onClick={() => onTabChange(tab.id)}
+							aria-current={activeTab === tab.id ? "page" : undefined}
 						>
 							{tab.icon}
-							<span className="text-[9px]">{tab.label}</span>
+							<span className="text-[11px] leading-none">{tab.label}</span>
 						</button>
 					))}
 				</div>

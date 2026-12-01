@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,6 +15,7 @@ export function LoginForm() {
 	const [username, setUsername] = useState(storage.qbitUser);
 	const [password, setPassword] = useState("");
 	const [rememberMe, setRememberMe] = useState(true);
+	const [showPassword, setShowPassword] = useState(false);
 	const [error, setError] = useState("");
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const { login } = useAuth();
@@ -54,6 +56,8 @@ export function LoginForm() {
 							<Input
 								id="username"
 								type="text"
+								autoComplete="username"
+								autoFocus={!storage.qbitUser}
 								value={username}
 								onChange={(e) => setUsername(e.target.value)}
 								required
@@ -61,13 +65,37 @@ export function LoginForm() {
 						</div>
 						<div className="space-y-2">
 							<Label htmlFor="password">{t("login.password")}</Label>
-							<Input
-								id="password"
-								type="password"
-								value={password}
-								onChange={(e) => setPassword(e.target.value)}
-								required
-							/>
+							<div className="relative">
+								<Input
+									id="password"
+									type={showPassword ? "text" : "password"}
+									autoComplete="current-password"
+									autoFocus={!!storage.qbitUser}
+									className="pr-10"
+									value={password}
+									onChange={(e) => setPassword(e.target.value)}
+									aria-invalid={!!error}
+									aria-describedby={error ? "login-error" : undefined}
+									required
+								/>
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon"
+									className="absolute right-0 top-0 h-full w-10 text-muted-foreground hover:bg-transparent"
+									onClick={() => setShowPassword((v) => !v)}
+									aria-label={
+										showPassword ? t("login.hidePassword") : t("login.showPassword")
+									}
+									aria-pressed={showPassword}
+								>
+									{showPassword ? (
+										<EyeOff className="h-4 w-4" />
+									) : (
+										<Eye className="h-4 w-4" />
+									)}
+								</Button>
+							</div>
 						</div>
 						<div className="flex items-center space-x-2">
 							<Checkbox
@@ -79,7 +107,11 @@ export function LoginForm() {
 								{t("login.rememberMe")}
 							</Label>
 						</div>
-						{error && <p className="text-sm text-destructive">{error}</p>}
+						{error && (
+							<p id="login-error" role="alert" className="text-sm text-destructive">
+								{error}
+							</p>
+						)}
 						<Button type="submit" className="w-full" disabled={isSubmitting}>
 							{isSubmitting ?t("login.connecting") : t("login.connect")}
 						</Button>
