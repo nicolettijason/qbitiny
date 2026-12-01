@@ -8,10 +8,54 @@ import { useStoragePreferences } from "./useStoragePreferences";
 import { useTranslation } from "@/i18n";
 import type { TranslationKey } from "@/i18n";
 
+/** Server-side sections saved separately, and the fields each one sends. */
+export const SETTINGS_SECTIONS = {
+	general: [
+		"locale",
+		"save_path",
+		"temp_path",
+		"temp_path_enabled",
+		"create_subfolder_enabled",
+		"start_paused_enabled",
+		"auto_tmm_enabled",
+	],
+	queueing: [
+		"queueing_enabled",
+		"max_active_downloads",
+		"max_active_torrents",
+		"max_active_uploads",
+	],
+	speed: ["dl_limit", "up_limit", "alt_dl_limit", "alt_up_limit"],
+	connection: [
+		"listen_port",
+		"upnp",
+		"random_port",
+		"dht",
+		"pex",
+		"lsd",
+		"encryption",
+	],
+	authentication: [
+		"web_ui_username",
+		"bypass_local_auth",
+		"bypass_auth_subnet_whitelist_enabled",
+		"bypass_auth_subnet_whitelist",
+	],
+} satisfies Record<string, (keyof Preferences)[]>;
+
+export type SettingsSection = keyof typeof SETTINGS_SECTIONS;
+
+/** Speed limits: KiB/s in the UI, bytes/s in the API (-1/0 kept as is). */
+const SPEED_FIELDS = new Set<keyof Preferences>(SETTINGS_SECTIONS.speed);
+
 export function useSettingsPreferences() {
 	const { t } = useTranslation();
 	const { sizeUnit, setSizeUnit, tableViewSettings } = useStoragePreferences();
 	const [preferences, setPreferences] = useState<Preferences>(
+		defaultPreferences as Preferences,
+	);
+	// Last values loaded from / saved to qBittorrent, to detect unsaved edits.
+	const [savedPreferences, setSavedPreferences] = useState<Preferences>(
 		defaultPreferences as Preferences,
 	);
 	const [loading, setLoading] = useState(true);
@@ -25,7 +69,7 @@ export function useSettingsPreferences() {
 	const loadPreferences = async () => {
 		try {
 			const prefs = await qbitClient.getPreferences() as Preferences;
-			setPreferences({
+			const loaded = {
 				...defaultPreferences,
 				...prefs,
 				columns: getStoredTableSettings(tableViewSettings),
@@ -46,7 +90,9 @@ export function useSettingsPreferences() {
 					prefs.alt_up_limit > 0
 						? Math.round(prefs.alt_up_limit / 1024)
 						: prefs.alt_up_limit,
-			} as Preferences);
+			} as Preferences;
+			setPreferences(loaded);
+			setSavedPreferences(loaded);
 		} catch (error) {
 			console.error("Failed to load preferences:", error);
 			toast.error(t("settings.loadFailed"));
@@ -63,6 +109,7 @@ export function useSettingsPreferences() {
 	const handleSave = async (
 		section: string,
 		extra: Record<string, unknown> = {},
+		options: { silent?: boolean } = {},
 	): Promise<boolean> => {
 		setSaving(true);
 		try {
@@ -70,70 +117,30 @@ export function useSettingsPreferences() {
 
 			setSizeUnit(preferences.sizeUnit);
 
-			switch (section) {
-				case "table_view":
-					prefsToSave.columns = preferences.columns;
-					break;
-				case "general":
-					prefsToSave.locale = preferences.locale;
-					prefsToSave.save_path = preferences.save_path;
-					prefsToSave.temp_path = preferences.temp_path;
-					prefsToSave.temp_path_enabled = preferences.temp_path_enabled;
-					prefsToSave.create_subfolder_enabled =
-						preferences.create_subfolder_enabled;
-					prefsToSave.start_paused_enabled = preferences.start_paused_enabled;
-					prefsToSave.auto_tmm_enabled = preferences.auto_tmm_enabled;
-					break;
-				case "queueing":
-					prefsToSave.queueing_enabled = preferences.queueing_enabled;
-					prefsToSave.max_active_downloads =
-						preferences.max_active_downloads;
-					prefsToSave.max_active_torrents = preferences.max_active_torrents;
-					prefsToSave.max_active_uploads = preferences.max_active_uploads;
-					break;
-				case "speed":
-					prefsToSave.dl_limit =
-						preferences.dl_limit > 0
-							? preferences.dl_limit * 1024
-							: preferences.dl_limit;
-					prefsToSave.up_limit =
-						preferences.up_limit > 0
-							? preferences.up_limit * 1024
-							: preferences.up_limit;
-					prefsToSave.alt_dl_limit =
-						preferences.alt_dl_limit > 0
-							? preferences.alt_dl_limit * 1024
-							: preferences.alt_dl_limit;
-					prefsToSave.alt_up_limit =
-						preferences.alt_up_limit > 0
-							? preferences.alt_up_limit * 1024
-							: preferences.alt_up_limit;
-					break;
-				case "connection":
-					prefsToSave.listen_port = preferences.listen_port;
-					prefsToSave.upnp = preferences.upnp;
-					prefsToSave.random_port = preferences.random_port;
-					prefsToSave.dht = preferences.dht;
-					prefsToSave.pex = preferences.pex;
-					prefsToSave.lsd = preferences.lsd;
-					prefsToSave.encryption = preferences.encryption;
-					break;
-				case "authentication":
-					prefsToSave.web_ui_username = preferences.web_ui_username;
-					prefsToSave.bypass_local_auth = preferences.bypass_local_auth;
-					prefsToSave.bypass_auth_subnet_whitelist_enabled =
-						preferences.bypass_auth_subnet_whitelist_enabled;
-					prefsToSave.bypass_auth_subnet_whitelist =
-						preferences.bypass_auth_subnet_whitelist;
-					break;
+			if (section === "table_view") prefsToSave.columns = preferences.columns;
+			const fields: (keyof Preferences)[] =
+				SETTINGS_SECTIONS[section as SettingsSection] ?? [];
+			for (const field of fields) {
+				const value = preferences[field];
+				prefsToSave[field] =
+					SPEED_FIELDS.has(field) && typeof value === "number" && value > 0
+						? value * 1024
+						: value;
 			}
 
 			await qbitClient.setPreferences({ ...prefsToSave, ...extra });
-			toast.success(
-				t("settings.saved", {
-					section: t(`settings.tabs.${section}` as TranslationKey),
-				}),
-			);
+			setSavedPreferences((prev) => {
+				const next = { ...prev };
+				for (const field of fields)
+					Object.assign(next, { [field]: preferences[field] });
+				return next;
+			});
+			if (!options.silent)
+				toast.success(
+					t("settings.saved", {
+						section: t(`settings.tabs.${section}` as TranslationKey),
+					}),
+				);
 			return true;
 		} catch (error) {
 			console.error("Failed to save preferences:", error);
@@ -151,7 +158,28 @@ export function useSettingsPreferences() {
 		setPreferences((prev) => ({ ...prev, [key]: value }));
 	};
 
+	const dirtySections = (
+		Object.keys(SETTINGS_SECTIONS) as SettingsSection[]
+	).filter((section) =>
+		(SETTINGS_SECTIONS[section] as (keyof Preferences)[]).some(
+			(field) => preferences[field] !== savedPreferences[field],
+		),
+	);
+
+	/** Puts back the last loaded/saved values of every section. */
+	const discardChanges = () => {
+		setPreferences((prev) => {
+			const next = { ...prev };
+			for (const fields of Object.values(SETTINGS_SECTIONS))
+				for (const field of fields as (keyof Preferences)[])
+					Object.assign(next, { [field]: savedPreferences[field] });
+			return next;
+		});
+	};
+
 	return {
+		dirtySections,
+		discardChanges,
 		preferences,
 		setPreferences,
 		loading,

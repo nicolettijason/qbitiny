@@ -46,6 +46,7 @@ import {
 import { toast } from "@/hooks/use-toast";
 import { useStoragePreferences } from "@/hooks/useStoragePreferences";
 import { qbitClient } from "@/lib/api";
+import { useSearchPlugins } from "@/hooks/useApi";
 import type { SearchResult } from "@/types";
 import { formatSize } from "@/helpers";
 import { useTranslation } from "@/i18n";
@@ -69,6 +70,9 @@ export function SearchView() {
 	const [results, setResults] = useState<SearchResult[]>([]);
 	const [isSearching, setIsSearching] = useState(false);
 	const [searched, setSearched] = useState(false);
+	const { data: pluginsData, isError: pluginsError } = useSearchPlugins();
+	const enabledPlugins =
+		pluginsData?.plugins.filter((plugin) => plugin.enabled) ?? [];
 	const [sortField, setSortField] = useState<SortField>("nbSeeders");
 	const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
 	const [currentPage, setCurrentPage] = useState(1);
@@ -270,9 +274,40 @@ export function SearchView() {
 				</CardContent>
 			</Card>
 
+			{/* Before the first search: which plugins will answer. */}
+			{!searched && pluginsData && (
+				<div className="rounded-xl border border-dashed py-10 px-4 text-center space-y-2">
+					{enabledPlugins.length > 0 ? (
+						<>
+							<p className="font-medium">
+								{tp("search.pluginsReady", enabledPlugins.length)}
+							</p>
+							<p className="text-sm text-muted-foreground">
+								{enabledPlugins.map((plugin) => plugin.name).join(", ")}
+							</p>
+						</>
+					) : (
+						<>
+							<p className="font-medium">{t("search.noPluginsTitle")}</p>
+							<p className="text-sm text-muted-foreground max-w-md mx-auto">
+								{t("search.noPluginsHint")}
+							</p>
+						</>
+					)}
+				</div>
+			)}
+			{!searched && pluginsError && (
+				<p className="text-center text-sm text-muted-foreground py-6">
+					{t("search.unavailable")}
+				</p>
+			)}
+
 			{searched && !isSearching && results.length === 0 && (
-				<div className="text-center py-8 text-muted-foreground">
-					{t("search.noResults")}
+				<div className="rounded-xl border border-dashed py-10 px-4 text-center space-y-2">
+					<p className="font-medium">{t("search.noResults")}</p>
+					<p className="text-sm text-muted-foreground">
+						{t("search.noResultsHint")}
+					</p>
 				</div>
 			)}
 

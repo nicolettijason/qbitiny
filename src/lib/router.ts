@@ -61,12 +61,26 @@ export function useRoute(): Route {
 	return useMemo(() => parseHash(hash), [hash]);
 }
 
+let navigationGuard: (() => boolean) | null = null;
+
+/**
+ * Lets a view refuse to be left through navigate() (e.g. unsaved settings):
+ * the guard returns false to stay. Returns the function that removes it.
+ */
+export function setNavigationGuard(guard: () => boolean) {
+	navigationGuard = guard;
+	return () => {
+		if (navigationGuard === guard) navigationGuard = null;
+	};
+}
+
 export function navigate(
 	route: Pick<Route, "tab"> & Partial<Route>,
 	{ replace = false }: { replace?: boolean } = {},
 ) {
 	const hash = toHash({ torrent: null, ...route });
 	if (hash === window.location.hash) return;
+	if (navigationGuard && !navigationGuard()) return;
 	if (replace) window.history.replaceState(window.history.state, "", hash);
 	// Entries pushed by the app are flagged, see closeRoute.
 	else window.history.pushState({ qbitiny: true }, "", hash);
