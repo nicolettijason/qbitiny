@@ -17,9 +17,9 @@ function getLogIcon(type: LogType) {
     case LogType.Critical:
       return <AlertCircle className="h-3.5 w-3.5 flex-shrink-0 text-destructive" />
     case LogType.Warning:
-      return <AlertTriangle className="h-3.5 w-3.5 flex-shrink-0 text-yellow-500" />
+      return <AlertTriangle className="h-3.5 w-3.5 flex-shrink-0 text-state-paused" />
     case LogType.Info:
-      return <Info className="h-3.5 w-3.5 flex-shrink-0 text-blue-400" />
+      return <Info className="h-3.5 w-3.5 flex-shrink-0 text-state-downloading" />
     default:
       return <Info className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />
   }
@@ -30,7 +30,7 @@ function getLogTextColor(type: LogType) {
     case LogType.Critical:
       return 'text-destructive'
     case LogType.Warning:
-      return 'text-yellow-500'
+      return 'text-state-paused'
     default:
       return ''
   }
@@ -43,8 +43,8 @@ function formatTimestamp(timestamp: number): string {
 const filters: { labelKey: TranslationKey; value: FilterLevel; className: string }[] = [
   { labelKey: 'logs.all', value: 'ALL', className: '' },
   { labelKey: 'logs.normal', value: LogType.Normal, className: '' },
-  { labelKey: 'logs.info', value: LogType.Info, className: 'text-blue-400' },
-  { labelKey: 'logs.warning', value: LogType.Warning, className: 'text-yellow-500' },
+  { labelKey: 'logs.info', value: LogType.Info, className: 'text-state-downloading' },
+  { labelKey: 'logs.warning', value: LogType.Warning, className: 'text-state-paused' },
   { labelKey: 'logs.critical', value: LogType.Critical, className: 'text-destructive' },
 ]
 

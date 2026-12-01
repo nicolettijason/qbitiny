@@ -1,21 +1,28 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import {
 	Download,
-	Server,
+	Plus,
 	Search,
 	FileText,
 	Settings,
-	Menu,
-	X,
 	Radio,
 	LogOut,
-	Sun,
-	Moon,
 	Loader2,
 	Turtle,
+	Ellipsis,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuLabel,
+	DropdownMenuSeparator,
+	DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ThemeMenu, ThemeRadioItems } from "@/components/ThemeMenu";
 import { cn } from "@/lib/utils";
+import type { Tab } from "@/lib/router";
 import { useAuth } from "@/hooks/useAuth";
 import {
 	useAltSpeedLimits,
@@ -24,10 +31,7 @@ import {
 } from "@/hooks/useApi";
 import { useStoragePreferences } from "@/hooks/useStoragePreferences";
 import { formatSize } from "@/helpers";
-import { useTheme } from "next-themes";
 import { useTranslation } from "@/i18n";
-
-type Tab = "torrents" | "add" | "rss" | "search" | "logs" | "settings";
 
 interface LayoutProps {
 	activeTab: Tab;
@@ -35,13 +39,14 @@ interface LayoutProps {
 	children: React.ReactNode;
 }
 
+/** Tabs kept in the mobile bottom bar; the others go in its "More" menu. */
+const MOBILE_BAR_TABS: Tab[] = ["torrents", "add", "search", "rss"];
+
 export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
 	const { t } = useTranslation();
-	const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 	// No logout when qBittorrent bypasses authentication: the next request
 	// would get a new session anyway.
 	const { logout, authBypassed } = useAuth();
-	const { theme, setTheme } = useTheme();
 	const { sizeUnit, interactiveTabTitle } = useStoragePreferences();
 	const { data: transferInfo } = useTransferInfo(interactiveTabTitle);
 	const { data: altSpeedLimits } = useAltSpeedLimits();
@@ -53,7 +58,7 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
 			label: t("nav.torrents"),
 			icon: <Download className="h-5 w-5" />,
 		},
-		{ id: "add", label: t("nav.add"), icon: <Server className="h-5 w-5" /> },
+		{ id: "add", label: t("nav.add"), icon: <Plus className="h-5 w-5" /> },
 		{ id: "rss", label: t("nav.rss"), icon: <Radio className="h-5 w-5" /> },
 		{ id: "search", label: t("nav.search"), icon: <Search className="h-5 w-5" /> },
 		{ id: "logs", label: t("nav.logs"), icon: <FileText className="h-5 w-5" /> },
@@ -63,6 +68,10 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
 			icon: <Settings className="h-5 w-5" />,
 		},
 	];
+
+	const moreTabActive = !MOBILE_BAR_TABS.includes(activeTab);
+	const mobileTabClass =
+		"flex flex-col items-center justify-center gap-1 px-1 py-1 min-w-14 min-h-11 rounded-md cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 	const transferInfoData = useMemo(() => {
 		if (!transferInfo) return null;
@@ -78,7 +87,7 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
 		if (interactiveTabTitle) {
 			document.title = `DL: ${transferInfoData?.dlSpeed || "-"} | UP: ${transferInfoData?.upSpeed || "-"}`;
 		} else {
-			document.title = "qBittorrent";
+			document.title = "qbitiny";
 		}
 	}, [interactiveTabTitle, transferInfoData]);
 
@@ -87,28 +96,12 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
 			{/* Header */}
 			<header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
 				<div className="flex h-14 items-center justify-between px-4">
-					<div className="flex items-center gap-2">
-						<Button
-							variant="ghost"
-							size="icon"
-							className="md:hidden"
-							onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-							aria-label={t("layout.menu")}
-							aria-expanded={mobileMenuOpen}
-						>
-							{mobileMenuOpen ? (
-								<X className="h-5 w-5" />
-							) : (
-								<Menu className="h-5 w-5" />
-							)}
-						</Button>
-						<h1
-							className="text-lg font-semibold hidden sm:block"
-							style={{ fontFamily: "Silkscreen", fontSize: 24 }}
-						>
-							qBittorrent
-						</h1>
-					</div>
+					<h1
+						className="font-normal leading-none text-lg sm:text-2xl"
+						style={{ fontFamily: "Silkscreen" }}
+					>
+						qbitiny
+					</h1>
 
 					{/* Transfer stats */}
 					<div className="flex items-center gap-3">
@@ -156,75 +149,10 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
 						>
 							<Turtle className="h-4 w-4" />
 						</Button>
-						{/* Theme toggle */}
-						<Button
-							variant="ghost"
-							size="icon"
-							className="h-8 w-8 hidden sm:flex"
-							onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-							title={t("layout.toggleTheme")}
-							aria-label={t("layout.toggleTheme")}
-						>
-							{theme === "dark" ? (
-								<Sun className="h-4 w-4" />
-							) : (
-								<Moon className="h-4 w-4" />
-							)}
-						</Button>
+						<ThemeMenu className="h-8 w-8 hidden md:inline-flex" />
 					</div>
 				</div>
 
-				{/* Mobile menu */}
-				{mobileMenuOpen && (
-					<div className="md:hidden border-t">
-						<nav className="flex flex-col p-2" aria-label={t("layout.navigation")}>
-							{tabs.map((tab) => (
-								<Button
-									key={tab.id}
-									variant={activeTab === tab.id ? "secondary" : "ghost"}
-									className="justify-start gap-2"
-									aria-current={activeTab === tab.id ? "page" : undefined}
-									onClick={() => {
-										onTabChange(tab.id);
-										setMobileMenuOpen(false);
-									}}
-								>
-									{tab.icon}
-									{tab.label}
-								</Button>
-							))}
-							{!authBypassed && (
-								<Button
-									variant="ghost"
-									className="justify-start gap-2 text-destructive hover:text-destructive mt-1"
-									onClick={logout}
-								>
-									<LogOut className="h-5 w-5" />
-									{t("layout.logout")}
-								</Button>
-							)}
-							<div className="border-t my-2" />
-							<Button
-								variant="ghost"
-								className="justify-start gap-2"
-								onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-								title={t("layout.toggleTheme")}
-							>
-								{theme === "dark" ? (
-									<>
-										<Sun className="h-4 w-4" />
-										<span>{t("layout.dark")}</span>
-									</>
-								) : (
-									<>
-										<Moon className="h-4 w-4" />
-										<span>{t("layout.light")}</span>
-									</>
-								)}
-							</Button>
-						</nav>
-					</div>
-				)}
 			</header>
 
 			{/* Desktop sidebar + main content */}
@@ -260,31 +188,77 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
 				</aside>
 
 				{/* Main content */}
-				<main className="flex-1 min-w-0 p-4 pb-16 md:pb-4">{children}</main>
+				<main className="flex-1 min-w-0 p-4 pb-24 md:pb-4">{children}</main>
 			</div>
 
-			{/* Mobile bottom nav — all 6 tabs */}
+			{/* Mobile bottom nav: main tabs + "More" (other tabs, theme, logout) */}
 			<nav
-				className="md:hidden fixed bottom-0 left-0 right-0 border-t bg-background/95 backdrop-blur"
+				className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t bg-background/95 backdrop-blur pb-[env(safe-area-inset-bottom)]"
 				aria-label={t("layout.navigation")}
 			>
-				<div className="flex justify-around py-2">
-					{tabs.map((tab) => (
-						<button
-							key={tab.id}
-							className={cn(
-								"flex flex-col items-center gap-1 px-1 py-1 min-w-11 rounded-md cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-								activeTab === tab.id
-									? "text-primary"
-									: "text-muted-foreground hover:text-foreground hover:bg-accent hover:brightness-95",
+				<div className="flex justify-around py-1.5">
+					{tabs
+						.filter((tab) => MOBILE_BAR_TABS.includes(tab.id))
+						.map((tab) => (
+							<button
+								key={tab.id}
+								className={cn(
+									mobileTabClass,
+									activeTab === tab.id
+										? "text-primary"
+										: "text-muted-foreground hover:text-foreground",
+								)}
+								onClick={() => onTabChange(tab.id)}
+								aria-current={activeTab === tab.id ? "page" : undefined}
+							>
+								{tab.icon}
+								<span className="text-[11px] leading-none">{tab.label}</span>
+							</button>
+						))}
+					<DropdownMenu>
+						<DropdownMenuTrigger asChild>
+							<button
+								className={cn(
+									mobileTabClass,
+									moreTabActive
+										? "text-primary"
+										: "text-muted-foreground hover:text-foreground",
+								)}
+								aria-current={moreTabActive ? "page" : undefined}
+							>
+								<Ellipsis className="h-5 w-5" />
+								<span className="text-[11px] leading-none">{t("nav.more")}</span>
+							</button>
+						</DropdownMenuTrigger>
+						<DropdownMenuContent side="top" align="end" className="w-56 mb-1">
+							{tabs
+								.filter((tab) => !MOBILE_BAR_TABS.includes(tab.id))
+								.map((tab) => (
+									<DropdownMenuItem
+										key={tab.id}
+										onSelect={() => onTabChange(tab.id)}
+										className={cn(activeTab === tab.id && "bg-accent")}
+									>
+										{tab.icon}
+										{tab.label}
+									</DropdownMenuItem>
+								))}
+							<DropdownMenuSeparator />
+							<DropdownMenuLabel className="text-xs text-muted-foreground">
+								{t("appearance.theme")}
+							</DropdownMenuLabel>
+							<ThemeRadioItems />
+							{!authBypassed && (
+								<>
+									<DropdownMenuSeparator />
+									<DropdownMenuItem variant="destructive" onSelect={logout}>
+										<LogOut />
+										{t("layout.logout")}
+									</DropdownMenuItem>
+								</>
 							)}
-							onClick={() => onTabChange(tab.id)}
-							aria-current={activeTab === tab.id ? "page" : undefined}
-						>
-							{tab.icon}
-							<span className="text-[11px] leading-none">{tab.label}</span>
-						</button>
-					))}
+						</DropdownMenuContent>
+					</DropdownMenu>
 				</div>
 			</nav>
 		</div>

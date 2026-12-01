@@ -97,6 +97,7 @@ import {
 	ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { cn } from "@/lib/utils";
+import { closeRoute, navigate, useRoute } from "@/lib/router";
 import { useTranslation } from "@/i18n";
 
 import { DeleteTorrentsDialog, type DeleteRequest } from "./DeleteTorrentsDialog";
@@ -213,13 +214,23 @@ export function TorrentsView() {
 	const forceStartMutation = useSetForceStart();
 	const deleteMutation = useDeleteTorrents();
 
-	// Only the hash is kept: the dialog always gets the up-to-date torrent
-	// from the synced list, so speeds, progress, state… stay live.
-	const [detailHash, setDetailHash] = useState<string | null>(null);
+	// The open torrent lives in the URL (#/torrents/<hash>), so it can be
+	// linked and the Back button closes it. Only the hash is kept: the dialog
+	// always gets the up-to-date torrent from the synced list, so speeds,
+	// progress, state… stay live.
+	const { torrent: detailHash } = useRoute();
+	const setDetailHash = (hash: string | null) =>
+		hash
+			? navigate({ tab: "torrents", torrent: hash })
+			: closeRoute({ tab: "torrents" });
 	const detailTorrent =
 		(detailHash && torrents?.find((t) => t.hash === detailHash)) || null;
-	// Removed meanwhile (e.g. from another client): close the dialog.
-	if (detailHash && torrents && !detailTorrent) setDetailHash(null);
+	// Unknown or removed meanwhile (e.g. from another client): drop it from
+	// the URL. The dialog is already closed since detailTorrent is null.
+	const staleDetail = !!detailHash && !!torrents && !detailTorrent;
+	useEffect(() => {
+		if (staleDetail) navigate({ tab: "torrents" }, { replace: true });
+	}, [staleDetail]);
 	// The detail dialog is lazy-loaded on first open, then stays mounted so
 	// its close animation still plays.
 	const [detailDialogLoaded, setDetailDialogLoaded] = useState(false);
