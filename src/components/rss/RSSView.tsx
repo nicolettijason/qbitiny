@@ -13,6 +13,7 @@ import {
 import { useRSSFeeds, useRSSItems, useAddRSSFeed, useRemoveRSSFeed } from '@/hooks/useApi'
 import { toast } from '@/hooks/use-toast'
 import { useTranslation } from "@/i18n";
+import { activateOnKey } from "@/helpers";
 
 export function RSSView() {
   const { t } = useTranslation()
@@ -121,8 +122,11 @@ export function RSSView() {
           feeds.map((feed) => (
             <Card 
               key={feed.uid}
-              className={`cursor-pointer hover:bg-accent ${selectedFeed === feed.uid ? 'border-primary' : ''}`}
+              className={`cursor-pointer hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selectedFeed === feed.uid ? 'border-primary' : ''}`}
               onClick={() => setSelectedFeed(feed.uid)}
+              role="button"
+              aria-pressed={selectedFeed === feed.uid}
+              {...activateOnKey(() => setSelectedFeed(feed.uid))}
             >
               <CardContent className="p-3">
                 <div className="flex items-start justify-between">
@@ -143,6 +147,8 @@ export function RSSView() {
                       e.stopPropagation()
                       handleRemoveFeed(feed.uid)
                     }}
+                    onKeyDown={(e) => e.stopPropagation()}
+                    aria-label={t("rss.removeFeed", { name: feed.title })}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>

@@ -47,6 +47,10 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-state-downloading: var(--state-downloading);
+  --color-state-seeding: var(--state-seeding);
+  --color-state-completed: var(--state-completed);
+  --color-state-paused: var(--state-paused);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -90,6 +94,11 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+  /* Torrent states: >= 4.5:1 on the background and on cards. */
+  --state-downloading: oklch(0.5 0.17 258);
+  --state-seeding: oklch(0.52 0.14 150);
+  --state-completed: oklch(0.5 0.05 165);
+  --state-paused: oklch(0.55 0.12 70);
 }
 
 .dark {
@@ -124,6 +133,10 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+  --state-downloading: oklch(0.72 0.13 250);
+  --state-seeding: oklch(0.77 0.16 152);
+  --state-completed: oklch(0.74 0.05 165);
+  --state-paused: oklch(0.82 0.14 82);
 }
 
 
@@ -191,5 +204,17 @@
   }
   [data-slot="checkbox"]:hover {
     opacity: 0.85;
+  }
+}
+
+/* Respect the OS "reduce motion" setting: no slide/zoom/spin animations. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
