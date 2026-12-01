@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ThemeMenu, ThemeRadioItems } from "@/components/ThemeMenu";
 import { SpeedReadout } from "@/components/SpeedReadout";
+import { SidebarVersion } from "@/components/SidebarVersion";
 import { cn } from "@/lib/utils";
 import type { Tab } from "@/lib/router";
 import { useAuth } from "@/hooks/useAuth";
@@ -211,6 +212,7 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
 							{t("layout.logout")}
 						</Button>
 					)}
+					<SidebarVersion />
 				</aside>
 
 				{/* Main content */}

@@ -14,6 +14,7 @@ export const en = {
 	"about.title": "About qBitiny",
 	"about.upToDate": "You're Up to Date",
 	"about.updateAvailable": "Update Available",
+	"about.versionAvailable": "{version} available",
 	"add.added.one": "Torrent added",
 	"add.added.other": "{count} torrents added",
 	"add.autoTMM": "Automatic torrent management",
