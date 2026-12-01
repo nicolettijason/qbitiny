@@ -9,7 +9,6 @@ import {
 	Download,
 	Eye,
 	FastForward,
-	Files,
 	Filter,
 	Magnet,
 	MoreVertical,
@@ -677,7 +676,7 @@ export function TorrentsView() {
 			<div className="hidden md:block">
 				<Card>
 					<CardContent className="p-0">
-						<div className="overflow-x-auto max-w-[calc(100vw-241px)]">
+						<div className="overflow-x-auto">
 							<Table>
 								<TableHeader>
 									<TableRow>
@@ -696,7 +695,7 @@ export function TorrentsView() {
 											return (
 												<TableHead
 													key={field}
-													className={`w-[${field === "name" ? "300px" : "80px"}]`}
+													className={field === "name" ? "w-[300px]" : "w-[80px]"}
 												>
 													<SortButton
 														field={field}
@@ -868,7 +867,7 @@ export function TorrentsView() {
 									className="flex-shrink-0"
 								/>
 								<p
-									className="font-medium text-sm truncate max-w-[180px] flex-1 cursor-pointer leading-tight"
+									className="font-medium text-sm truncate min-w-0 flex-1 cursor-pointer leading-tight"
 									onClick={() => setDetailHash(torrent.hash)}
 								>
 									{torrent.name}
@@ -969,14 +968,6 @@ export function TorrentsView() {
 										) : (
 											<FastForward className="h-4 w-4" />
 										)}
-									</Button>
-									<Button
-										variant="ghost"
-										size="icon"
-										className="h-7 w-7"
-										onClick={() => setDetailHash(torrent.hash)}
-									>
-										<Files className="h-3.5 w-3.5" />
 									</Button>
 									{torrent.magnet_uri && (
 										<Button
