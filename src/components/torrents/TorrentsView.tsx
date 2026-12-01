@@ -1,4 +1,11 @@
-import { lazy, Suspense, useState } from "react";
+import {
+	lazy,
+	Suspense,
+	useEffect,
+	useEffectEvent,
+	useRef,
+	useState,
+} from "react";
 import {
 	ArrowDown,
 	ArrowUp,
@@ -10,6 +17,7 @@ import {
 	Eye,
 	FastForward,
 	Filter,
+	Keyboard,
 	Magnet,
 	MoreVertical,
 	Pause,
@@ -32,6 +40,7 @@ import {
 	DropdownMenuItem,
 	DropdownMenuLabel,
 	DropdownMenuSeparator,
+	DropdownMenuShortcut,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -70,6 +79,7 @@ import {
 	formatSize,
 	formatTime,
 	getTagStyle,
+	getStateBarColor,
 	getStateColor,
 	getStateLabel,
 	getStoredTableSettings,
@@ -77,9 +87,54 @@ import {
 	isStoppedState,
 } from "@/helpers";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+	ContextMenu,
+	ContextMenuContent,
+	ContextMenuItem,
+	ContextMenuLabel,
+	ContextMenuSeparator,
+	ContextMenuShortcut,
+	ContextMenuTrigger,
+} from "@/components/ui/context-menu";
+import { cn } from "@/lib/utils";
 import { useTranslation } from "@/i18n";
 
 import { DeleteTorrentsDialog, type DeleteRequest } from "./DeleteTorrentsDialog";
+import { KeyboardShortcutsDialog } from "./KeyboardShortcutsDialog";
+import {
+	TorrentActionItems,
+	type MenuParts,
+	type TorrentActionHandlers,
+} from "./TorrentActionItems";
+
+const dropdownParts: MenuParts = {
+	Item: DropdownMenuItem,
+	Separator: DropdownMenuSeparator,
+	Shortcut: DropdownMenuShortcut,
+};
+
+const contextParts: MenuParts = {
+	Item: ContextMenuItem,
+	Separator: ContextMenuSeparator,
+	Shortcut: ContextMenuShortcut,
+};
+
+/** Clicks on controls inside a row must not change the row selection. */
+function isInteractiveTarget(target: EventTarget): boolean {
+	return (
+		target instanceof Element &&
+		!!target.closest("button, a, input, [role=checkbox], [role=menuitem]")
+	);
+}
+
+/** Text fields keep their own keys (Space, arrows, Delete…). */
+function isTypingTarget(target: EventTarget | null): boolean {
+	return (
+		target instanceof HTMLElement &&
+		(target.isContentEditable ||
+			["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+	);
+}
 
 const TorrentDetailDialog = lazy(() =>
 	import("./TorrentDetailDialog").then((m) => ({
@@ -186,6 +241,9 @@ export function TorrentsView() {
 		clearSelection,
 		handleSelect,
 		handleSelectAll,
+		handleRowClick,
+		moveSelection,
+		cursor,
 		sortField,
 		sortDirection,
 		handleSort,
@@ -208,6 +266,13 @@ export function TorrentsView() {
 		paginatedTorrents,
 		totalPages,
 	} = useTorrentListState(torrents, torrentListDefaults);
+
+	const selectedTorrents = sortedTorrents.filter((torrent) =>
+		selected.has(torrent.hash),
+	);
+	const [shortcutsOpen, setShortcutsOpen] = useState(false);
+	const rootRef = useRef<HTMLDivElement>(null);
+	const searchInputRef = useRef<HTMLInputElement>(null);
 
 	const handleCopyMagnet = async (torrent: Torrent) => {
 		if (await copyToClipboard(torrent.magnet_uri))
@@ -249,6 +314,47 @@ export function TorrentsView() {
 		setDeleteRequest(null);
 	};
 
+	const actionHandlers: TorrentActionHandlers = {
+		onDetails: setDetailHash,
+		onCopyMagnet: handleCopyMagnet,
+		onPause: (hashes) => pauseMutation.mutate(hashes),
+		onResume: (hashes) => resumeMutation.mutate(hashes),
+		onForceStart: (hashes, forceStart) =>
+			forceStartMutation.mutate({ hashes, forceStart }),
+		onDelete: requestDelete,
+	};
+
+	// Keyboard shortcuts of the list (see KeyboardShortcutsDialog). Only while
+	// the list is visible, nothing is being typed and no dialog/menu is open.
+	const handleShortcut = useEffectEvent((e: KeyboardEvent) => {
+		if (!rootRef.current || rootRef.current.offsetParent === null) return;
+		if (isTypingTarget(e.target) || e.altKey) return;
+		if (document.querySelector("[role=dialog], [role=menu]")) return;
+		const mod = e.ctrlKey || e.metaKey;
+		const hashes = selectedTorrents.map((torrent) => torrent.hash);
+		let handled = true;
+		if (e.key === "/" && !mod) searchInputRef.current?.focus();
+		else if (e.key === "?") setShortcutsOpen(true);
+		else if (mod && e.key.toLowerCase() === "a") handleSelectAll(true);
+		else if (mod) handled = false;
+		else if (e.key === "ArrowDown") moveSelection(1, e.shiftKey);
+		else if (e.key === "ArrowUp") moveSelection(-1, e.shiftKey);
+		else if (e.key === "Escape" && selected.size > 0) clearSelection();
+		else if (e.key === "Enter" && hashes.length === 1) setDetailHash(hashes[0]);
+		else if (e.key === " " && hashes.length > 0) {
+			if (selectedTorrents.some((torrent) => !isStoppedState(torrent.state)))
+				pauseMutation.mutate(hashes);
+			else resumeMutation.mutate(hashes);
+		} else if (e.key === "Delete" && hashes.length > 0)
+			requestDelete(hashes, e.shiftKey);
+		else handled = false;
+		if (handled) e.preventDefault();
+	});
+	useEffect(() => {
+		window.addEventListener("keydown", handleShortcut);
+		return () => window.removeEventListener("keydown", handleShortcut);
+	}, []);
+
 	const orderedFields = Object.keys(tableSettings).sort((a, b) => {
 		const orderA = tableSettings[a as keyof ColumnsConfig]?.order ?? 0;
 		const orderB = tableSettings[b as keyof ColumnsConfig]?.order ?? 0;
@@ -258,9 +364,7 @@ export function TorrentsView() {
 	const cellRenderers: Record<Columns, (torrent: Torrent) => React.ReactNode> =
 		{
 			name: (torrent) => (
-				<div className="text-xs truncate max-w-[300px] lg:max-w-[500px]">
-					{torrent.name}
-				</div>
+				<div className="text-xs truncate">{torrent.name}</div>
 			),
 			state: (torrent) => (
 				<span
@@ -271,14 +375,7 @@ export function TorrentsView() {
 			),
 			progress: (torrent) => {
 				const pct = Math.round(torrent.progress * 100);
-				const barColor =
-					torrent.state.includes("error") || torrent.state === "missingFiles"
-						? "bg-destructive"
-						: torrent.state === "pausedDL" || torrent.state === "stoppedDL"
-							? "bg-yellow-400"
-							: pct === 100
-								? "bg-green-500"
-								: "bg-primary";
+				const barColor = getStateBarColor(torrent.state, torrent.completion_on);
 				return (
 					<div className="flex items-center gap-2">
 						<div className="w-16 h-1.5 bg-secondary rounded-full overflow-hidden">
@@ -294,15 +391,30 @@ export function TorrentsView() {
 			size: (torrent) => (
 				<span className="text-sm">{formatSize(torrent.size, sizeUnit)}</span>
 			),
+			// Idle speeds are dimmed so the transfers that move stand out.
 			dlspeed: (torrent) => (
-				<div className="flex items-center gap-1">
-					<Download className="h-3 w-3 text-state-downloading" />
+				<div
+					className={cn(
+						"flex items-center gap-1",
+						!torrent.dlspeed && "text-muted-foreground/70",
+					)}
+				>
+					<Download
+						className={cn("h-3 w-3", torrent.dlspeed && "text-state-downloading")}
+					/>
 					{formatSize(torrent.dlspeed, sizeUnit)}/s
 				</div>
 			),
 			upspeed: (torrent) => (
-				<div className="flex items-center gap-1">
-					<Upload className="h-3 w-3 text-state-seeding" />
+				<div
+					className={cn(
+						"flex items-center gap-1",
+						!torrent.upspeed && "text-muted-foreground/70",
+					)}
+				>
+					<Upload
+						className={cn("h-3 w-3", torrent.upspeed && "text-state-seeding")}
+					/>
 					{formatSize(torrent.upspeed, sizeUnit)}/s
 				</div>
 			),
@@ -482,12 +594,13 @@ export function TorrentsView() {
 		);
 
 	return (
-		<div className="space-y-3">
+		<div className="space-y-3" ref={rootRef}>
 			{/* Search bar with filter */}
 			<div className="flex gap-2 items-center">
 				<div className="relative flex-1">
 					<Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
 					<input
+						ref={searchInputRef}
 						type="search"
 						aria-label={t("torrents.filterPlaceholder")}
 						className="w-full h-10 pl-9 pr-8 py-2 text-sm rounded-md border border-input bg-background focus:outline-none focus:ring-2 focus:ring-ring [&::-webkit-search-cancel-button]:hidden"
@@ -599,6 +712,16 @@ export function TorrentsView() {
 						</DropdownMenuItem>
 					</DropdownMenuContent>
 				</DropdownMenu>
+				<Button
+					variant="ghost"
+					size="icon"
+					className="hidden md:inline-flex h-10 w-10 text-muted-foreground"
+					onClick={() => setShortcutsOpen(true)}
+					title={t("shortcuts.title")}
+					aria-label={t("shortcuts.title")}
+				>
+					<Keyboard className="h-4 w-4" />
+				</Button>
 			</div>
 
 			{selected.size > 0 && (
@@ -680,7 +803,7 @@ export function TorrentsView() {
 											return (
 												<TableHead
 													key={field}
-													className={field === "name" ? "w-[300px]" : "w-[80px]"}
+													className={field === "name" ? "w-full" : "whitespace-nowrap"}
 													aria-sort={
 														sortField === field
 															? sortDirection === "asc"
@@ -700,124 +823,118 @@ export function TorrentsView() {
 												</TableHead>
 											);
 										})}
-										<TableHead className="w-[80px]" />
+										<TableHead className="w-12" />
 									</TableRow>
 								</TableHeader>
 								<TableBody>
 									{paginatedTorrents.map((torrent) => {
-										const isActive = !isStoppedState(torrent.state);
-										const isForced = isForcedState(torrent.state);
+										const isSelected = selected.has(torrent.hash);
+										// Right-click on a row of a multi-selection acts on the
+										// whole selection, otherwise on this row only.
+										const menuTargets =
+											isSelected && selectedTorrents.length > 1
+												? selectedTorrents
+												: [torrent];
 										return (
-											<TableRow
-												key={torrent.hash}
-												className={selected.has(torrent.hash) ? "bg-muted" : ""}
-											>
-												<TableCell>
-													<Checkbox
-														checked={selected.has(torrent.hash)}
-														onCheckedChange={(checked) =>
-															handleSelect(torrent.hash, !!checked)
-														}
-														aria-label={t("torrents.select", { name: torrent.name })}
-													/>
-												</TableCell>
-												{orderedFields.map((field) => {
-													if (!tableSettings[field].active) return null;
-													return (
-														<TableCell
-															key={field}
-															title={
-																field === "name" ? torrent.name : undefined
-															}
-														>
-															{cellRenderers[field](torrent)}
+											<ContextMenu key={torrent.hash}>
+												<ContextMenuTrigger asChild>
+													<TableRow
+														data-state={isSelected ? "selected" : undefined}
+														aria-selected={isSelected}
+														className={cn(
+															"cursor-default select-none",
+															cursor === torrent.hash &&
+																"outline-2 -outline-offset-2 outline-ring/60",
+														)}
+														onMouseDown={(e) => {
+															// Shift+click must not select the page text.
+															if (e.shiftKey) e.preventDefault();
+														}}
+														onClick={(e) => {
+															if (isInteractiveTarget(e.target)) return;
+															handleRowClick(torrent.hash, {
+																shift: e.shiftKey,
+																toggle: e.ctrlKey || e.metaKey,
+															});
+														}}
+														onDoubleClick={(e) => {
+															if (isInteractiveTarget(e.target)) return;
+															setDetailHash(torrent.hash);
+														}}
+														onContextMenu={() => {
+															if (!isSelected)
+																handleRowClick(torrent.hash, {
+																	shift: false,
+																	toggle: false,
+																});
+														}}
+													>
+														<TableCell>
+															<Checkbox
+																checked={isSelected}
+																onCheckedChange={(checked) =>
+																	handleSelect(torrent.hash, !!checked)
+																}
+																aria-label={t("torrents.select", { name: torrent.name })}
+															/>
 														</TableCell>
-													);
-												})}
-												<TableCell>
-													<DropdownMenu>
-														<DropdownMenuTrigger asChild>
-															<Button
-																variant="ghost"
-																size="icon"
-																className="h-8 w-8"
-																aria-label={t("torrents.actionsFor", { name: torrent.name })}
-															>
-																<MoreVertical className="h-4 w-4" />
-															</Button>
-														</DropdownMenuTrigger>
-														<DropdownMenuContent align="end">
-															<DropdownMenuItem
-																onClick={() => setDetailHash(torrent.hash)}
-															>
-																<Eye className="h-4 w-4 mr-2" />
-																{t("common.details")}
-															</DropdownMenuItem>
-															{torrent.magnet_uri && (
-																<DropdownMenuItem
-																	onClick={() => handleCopyMagnet(torrent)}
+														{orderedFields.map((field) => {
+															if (!tableSettings[field].active) return null;
+															return (
+																<TableCell
+																	key={field}
+																	title={field === "name" ? torrent.name : undefined}
+																	className={
+																		field === "name"
+																			? "w-full max-w-0 min-w-60"
+																			: "whitespace-nowrap tabular-nums"
+																	}
 																>
-																	<Magnet className="h-4 w-4 mr-2" />
-																	{t("common.copyMagnet")}
-																</DropdownMenuItem>
-															)}
-															<DropdownMenuItem
-																onClick={() =>
-																	isActive
-																		? pauseMutation.mutate([torrent.hash])
-																		: resumeMutation.mutate([torrent.hash])
-																}
-															>
-																{isActive ? (
-																	<>
-																		<Pause className="h-4 w-4 mr-2" />
-																		{t("common.pause")}
-																	</>
-																) : (
-																	<>
-																		<Play className="h-4 w-4 mr-2" />
-																		{t("common.resume")}
-																	</>
-																)}
-															</DropdownMenuItem>
-															<DropdownMenuItem
-																onClick={() =>
-																	forceStartMutation.mutate({
-																		hashes: [torrent.hash],
-																		forceStart: !isForced,
-																	})
-																}
-															>
-																{isForced ? (
-																	<>
-																		<Rewind className="h-4 w-4 mr-2" />
-																		{t("common.disableForceStart")}
-																	</>
-																) : (
-																	<>
-																		<FastForward className="h-4 w-4 mr-2" />
-																		{t("common.forceStart")}
-																	</>
-																)}
-															</DropdownMenuItem>
-															<div className="h-px bg-border my-1" />
-															<DropdownMenuItem
-																onClick={() => requestDelete([torrent.hash], false)}
-															>
-																<Trash2 className="h-4 w-4 mr-2" />
-																{t("common.delete")}
-															</DropdownMenuItem>
-															<DropdownMenuItem
-																onClick={() => requestDelete([torrent.hash], true)}
-																className="text-destructive"
-															>
-																<Trash2 className="h-4 w-4 mr-2" />
-																{t("common.deleteWithFiles")}
-															</DropdownMenuItem>
-														</DropdownMenuContent>
-													</DropdownMenu>
-												</TableCell>
-											</TableRow>
+																	{cellRenderers[field](torrent)}
+																</TableCell>
+															);
+														})}
+														<TableCell>
+															<DropdownMenu>
+																<DropdownMenuTrigger asChild>
+																	<Button
+																		variant="ghost"
+																		size="icon"
+																		className="h-8 w-8"
+																		aria-label={t("torrents.actionsFor", {
+																			name: torrent.name,
+																		})}
+																	>
+																		<MoreVertical className="h-4 w-4" />
+																	</Button>
+																</DropdownMenuTrigger>
+																<DropdownMenuContent align="end" className="min-w-56">
+																	<TorrentActionItems
+																		targets={[torrent]}
+																		parts={dropdownParts}
+																		handlers={actionHandlers}
+																	/>
+																</DropdownMenuContent>
+															</DropdownMenu>
+														</TableCell>
+													</TableRow>
+												</ContextMenuTrigger>
+												<ContextMenuContent className="min-w-56">
+													{menuTargets.length > 1 && (
+														<>
+															<ContextMenuLabel className="text-xs text-muted-foreground">
+																{tp("torrents.selected", menuTargets.length)}
+															</ContextMenuLabel>
+															<ContextMenuSeparator />
+														</>
+													)}
+													<TorrentActionItems
+														targets={menuTargets}
+														parts={contextParts}
+														handlers={actionHandlers}
+													/>
+												</ContextMenuContent>
+											</ContextMenu>
 										);
 									})}
 								</TableBody>
@@ -833,14 +950,10 @@ export function TorrentsView() {
 					const isActive = !isStoppedState(torrent.state);
 					const isForced = isForcedState(torrent.state);
 					const progressPct = Math.round(torrent.progress * 100);
-					const barColor =
-						torrent.state.includes("error") || torrent.state === "missingFiles"
-							? "bg-destructive"
-							: torrent.state === "pausedDL" || torrent.state === "stoppedDL"
-								? "bg-yellow-400"
-								: torrent.progress === 1
-									? "bg-green-500"
-									: "bg-primary";
+					const barColor = getStateBarColor(
+						torrent.state,
+						torrent.completion_on,
+					);
 					const stateColor = getStateColor(
 						torrent.state,
 						torrent.completion_on,
@@ -915,14 +1028,34 @@ export function TorrentsView() {
 							{/* Bottom: speeds + actions */}
 							<div className="flex items-center justify-between gap-2 border-t border-border/50 pl-3 pr-1">
 								<div className="flex items-center gap-x-3 flex-wrap min-w-0 text-[11px] text-muted-foreground">
-									<span className="flex items-center gap-1">
-										<Download className="h-3 w-3 text-state-downloading" />
+									<span
+										className={cn(
+											"flex items-center gap-1",
+											!torrent.dlspeed && "text-muted-foreground/70",
+										)}
+									>
+										<Download
+											className={cn(
+												"h-3 w-3",
+												torrent.dlspeed && "text-state-downloading",
+											)}
+										/>
 										<span className="tabular-nums">
 											{formatSize(torrent.dlspeed, sizeUnit)}/s
 										</span>
 									</span>
-									<span className="flex items-center gap-1">
-										<Upload className="h-3 w-3 text-state-seeding" />
+									<span
+										className={cn(
+											"flex items-center gap-1",
+											!torrent.upspeed && "text-muted-foreground/70",
+										)}
+									>
+										<Upload
+											className={cn(
+												"h-3 w-3",
+												torrent.upspeed && "text-state-seeding",
+											)}
+										/>
 										<span className="tabular-nums">
 											{formatSize(torrent.upspeed, sizeUnit)}/s
 										</span>
@@ -1043,6 +1176,11 @@ export function TorrentsView() {
 					/>
 				</Suspense>
 			)}
+
+			<KeyboardShortcutsDialog
+				open={shortcutsOpen}
+				onOpenChange={setShortcutsOpen}
+			/>
 
 			<DeleteTorrentsDialog
 				request={deleteRequest}
