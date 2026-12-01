@@ -11,6 +11,8 @@ import type {
 	TransferInfo,
 	TorrentPeersResponse,
 	Preferences,
+	AddTorrentOptions,
+	TorrentCategory,
 } from "@/types";
 
 import { demoClient } from "./demoClient";
@@ -226,34 +228,41 @@ class QBittorrentClient {
 		);
 	}
 
-	async addTorrentUrl(
-		url: string,
-		options?: { savePath?: string; category?: string },
-	): Promise<void> {
-		const formData = new URLSearchParams();
-		formData.append("urls", url);
-		if (options?.savePath) formData.append("savepath", options.savePath);
-		if (options?.category) formData.append("category", options.category);
-
-		await this.request("/api/v2/torrents/add", {
-			method: "POST",
-			body: formData,
-		});
-	}
-
-	async addTorrentFile(
-		file: File,
-		options?: { savePath?: string; category?: string },
+	/**
+	 * Adds torrents from links (magnet / http, one request for all of them)
+	 * and .torrent files. Options left undefined use qBittorrent's defaults.
+	 */
+	async addTorrents(
+		urls: string[],
+		files: File[],
+		options: AddTorrentOptions = {},
 	): Promise<void> {
 		const formData = new FormData();
-		formData.append("torrents", file);
-		if (options?.savePath) formData.append("savepath", options.savePath);
-		if (options?.category) formData.append("category", options.category);
+		if (urls.length > 0) formData.append("urls", urls.join("\n"));
+		for (const file of files) formData.append("torrents", file, file.name);
+		if (options.savePath) formData.append("savepath", options.savePath);
+		if (options.category) formData.append("category", options.category);
+		if (options.stopped !== undefined) {
+			// "stopped" since qBittorrent 5, "paused" before.
+			formData.append("stopped", String(options.stopped));
+			formData.append("paused", String(options.stopped));
+		}
+		if (options.autoTMM !== undefined)
+			formData.append("autoTMM", String(options.autoTMM));
 
-		await this.request("/api/v2/torrents/add", {
+		const result = await this.request<string>("/api/v2/torrents/add", {
 			method: "POST",
 			body: formData,
 		});
+		// qBittorrent < 5 answers 200 "Fails." when nothing could be added.
+		if (typeof result === "string" && result.trim() === "Fails.")
+			throw new Error("add_failed");
+	}
+
+	async getCategories(): Promise<Record<string, TorrentCategory>> {
+		return this.request<Record<string, TorrentCategory>>(
+			"/api/v2/torrents/categories",
+		);
 	}
 
 	async deleteTorrents(

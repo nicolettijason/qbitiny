@@ -201,7 +201,7 @@ export function SearchView() {
 
 		setIsDownloading(true);
 		try {
-			await qbitClient.addTorrentUrl(selectedResult.fileUrl);
+			await qbitClient.addTorrents([selectedResult.fileUrl], []);
 			toast.success(t("search.added"));
 			setSelectedResult(null);
 		} catch (err) {

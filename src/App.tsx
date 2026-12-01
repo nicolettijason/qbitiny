@@ -9,6 +9,7 @@ import { LoginForm } from "@/components/LoginForm";
 import { Layout } from "@/components/Layout";
 import { TorrentsView } from "@/components/torrents/TorrentsView";
 import { VersionCheckDialog } from "@/components/VersionCheckDialog";
+import { GlobalAddTorrent } from "@/components/torrents/GlobalAddTorrent";
 import { navigate, useRoute } from "@/lib/router";
 
 // Secondary tabs are split into their own chunks, loaded on first visit.
@@ -69,6 +70,7 @@ function AppContent() {
 	return (
 		<>
 			<VersionCheckDialog currentVersion={appVersion} />
+			<GlobalAddTorrent enabled={activeTab !== "add"} />
 			<Layout activeTab={activeTab} onTabChange={(tab) => navigate({ tab })}>
 				{/* Kept mounted (only hidden) so search, filters, page and selection
 				    survive tab switches. */}

@@ -67,6 +67,19 @@ export interface Torrent {
 }
 
 /** Response of /api/v2/sync/maindata (only the parts used by the app). */
+export interface TorrentCategory {
+	name: string;
+	savePath: string;
+}
+
+/** Options of /torrents/add; undefined = qBittorrent's default. */
+export interface AddTorrentOptions {
+	savePath?: string;
+	category?: string;
+	stopped?: boolean;
+	autoTMM?: boolean;
+}
+
 export interface MainData {
 	rid: number;
 	full_update?: boolean;
@@ -258,6 +271,8 @@ export interface Preferences {
 	temp_path_enabled: boolean;
 	create_subfolder_enabled: boolean;
 	start_paused_enabled: boolean;
+	/** qBittorrent 5 name of start_paused_enabled. */
+	add_stopped_enabled?: boolean;
 	auto_tmm_enabled: boolean;
 	queueing_enabled: boolean;
 	max_active_downloads: number;

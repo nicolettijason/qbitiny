@@ -69,7 +69,12 @@ components/
   torrents/TorrentDetailDialog.tsx (~1000 l.) stats, arbre de fichiers + priorités, trackers, peers (drapeaux).
                                    Lazy-loadé à la 1re ouverture (puis reste monté) ; c'est lui qui importe
                                    le CSS flag-icons (~210 kB), donc hors du bundle initial
-  torrents/AddTorrentView.tsx      ajout par URL/magnet ou fichier .torrent
+  torrents/AddTorrentForm.tsx      formulaire d'ajout : liens (un par ligne) + fichiers .torrent multiples en une
+                                   requête (`addTorrents`), catégorie (datalist de /torrents/categories),
+                                   chemin, démarrer / gestion auto (défauts = préférences serveur)
+  torrents/AddTorrentView.tsx      onglet Add (carte autour d'AddTorrentForm)
+  torrents/GlobalAddTorrent.tsx    coller un magnet hors champ texte ou déposer des .torrent n'importe où
+                                   → dialog d'ajout pré-rempli (désactivé sur l'onglet Add)
   search/SearchView.tsx            recherche via plugins qBittorrent (polling manuel 1 s), ajout du résultat
   rss/RSSView.tsx
   logs/LogsView.tsx      100 entrées les plus récentes en haut, filtre par niveau (Normal/Info/Warning/Critical)

@@ -85,6 +85,7 @@ import {
 	getStoredTableSettings,
 	isForcedState,
 	isStoppedState,
+	isTypingTarget,
 } from "@/helpers";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -128,14 +129,7 @@ function isInteractiveTarget(target: EventTarget): boolean {
 	);
 }
 
-/** Text fields keep their own keys (Space, arrows, Delete…). */
-function isTypingTarget(target: EventTarget | null): boolean {
-	return (
-		target instanceof HTMLElement &&
-		(target.isContentEditable ||
-			["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
-	);
-}
+
 
 const TorrentDetailDialog = lazy(() =>
 	import("./TorrentDetailDialog").then((m) => ({

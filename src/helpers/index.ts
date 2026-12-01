@@ -288,3 +288,36 @@ export function activateOnKey(onActivate: () => void) {
 		},
 	};
 }
+
+/** Text fields keep their own keys and clipboard (Space, arrows, paste…). */
+export function isTypingTarget(target: EventTarget | null): boolean {
+	return (
+		target instanceof HTMLElement &&
+		(target.isContentEditable ||
+			["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+	);
+}
+
+const LINK_PATTERN =
+	/^(magnet:\?|https?:\/\/|bc:\/\/bt\/)|^[0-9a-f]{40}$|^[0-9a-f]{64}$|^[a-z2-7]{32}$/i;
+
+/**
+ * Splits pasted text into torrent links (magnet, http(s), bc://bt/ or a bare
+ * info hash, which qBittorrent also accepts) and lines that are none of these.
+ */
+export function parseTorrentLinks(text: string): {
+	links: string[];
+	invalid: string[];
+} {
+	const lines = text
+		.split(/\s+/)
+		.map((line) => line.trim())
+		.filter(Boolean);
+	return {
+		links: lines.filter((line) => LINK_PATTERN.test(line)),
+		invalid: lines.filter((line) => !LINK_PATTERN.test(line)),
+	};
+}
+
+export const isTorrentFile = (file: File) =>
+	file.name.toLowerCase().endsWith(".torrent");
