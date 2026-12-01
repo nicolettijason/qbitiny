@@ -79,13 +79,16 @@ export function SettingsView() {
 		);
 	}
 
+	// Mobile: tabs keep their width and the list scrolls instead of overlapping.
+	const triggerClass = "flex-none px-3 sm:flex-1";
+
 	const tabLabel = (tab: SettingsTab) => (
 		<>
 			{t(`settings.tabs.${tab}`)}
 			{dirtyTabs.has(tab) && (
 				<>
 					<span
-						className="ml-1.5 size-1.5 rounded-full bg-state-paused"
+						className="size-1.5 rounded-full bg-state-paused"
 						aria-hidden="true"
 					/>
 					<span className="sr-only">{t("settings.unsaved.tabHint")}</span>
@@ -97,12 +100,12 @@ export function SettingsView() {
 	return (
 		<div className="max-w-4xl mx-auto space-y-4">
 			<Tabs defaultValue="general" className="w-full">
-				<TabsList className="grid w-full grid-cols-5">
-					<TabsTrigger value="general">{tabLabel("general")}</TabsTrigger>
-					<TabsTrigger value="queueing">{tabLabel("queueing")}</TabsTrigger>
-					<TabsTrigger value="speed">{tabLabel("speed")}</TabsTrigger>
-					<TabsTrigger value="connection">{tabLabel("connection")}</TabsTrigger>
-					<TabsTrigger value="about">{tabLabel("about")}</TabsTrigger>
+				<TabsList className="flex w-full justify-start overflow-x-auto sm:grid sm:grid-cols-5">
+					<TabsTrigger value="general" className={triggerClass}>{tabLabel("general")}</TabsTrigger>
+					<TabsTrigger value="queueing" className={triggerClass}>{tabLabel("queueing")}</TabsTrigger>
+					<TabsTrigger value="speed" className={triggerClass}>{tabLabel("speed")}</TabsTrigger>
+					<TabsTrigger value="connection" className={triggerClass}>{tabLabel("connection")}</TabsTrigger>
+					<TabsTrigger value="about" className={triggerClass}>{tabLabel("about")}</TabsTrigger>
 				</TabsList>
 
 				<TabsContent value="general">
@@ -155,7 +158,7 @@ export function SettingsView() {
 						aria-label={t("settings.unsaved.title")}
 						className="fixed z-30 bottom-20 md:bottom-6 left-1/2 md:left-[calc(50%+6rem)] -translate-x-1/2 w-[calc(100vw-2rem)] max-w-xl flex flex-wrap items-center gap-x-3 gap-y-2 p-3 rounded-xl border bg-popover text-popover-foreground shadow-lg animate-in fade-in-0 slide-in-from-bottom-2"
 					>
-						<div className="flex-1 min-w-48 text-sm">
+						<div className="basis-full sm:basis-auto sm:flex-1 text-sm">
 							<p className="font-medium">{t("settings.unsaved.title")}</p>
 							<p className="text-muted-foreground">
 								{dirtySections
@@ -168,7 +171,7 @@ export function SettingsView() {
 								</p>
 							)}
 						</div>
-						<Button variant="ghost" size="sm" onClick={discardChanges}>
+						<Button variant="ghost" size="sm" className="ml-auto sm:ml-0" onClick={discardChanges}>
 							{t("settings.unsaved.discard")}
 						</Button>
 						{savable.length > 0 && (
