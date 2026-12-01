@@ -98,7 +98,7 @@ export function SpeedReadout({
 			<span className="sr-only">{label}</span>
 			<DotMatrixValue
 				text={speed}
-				className="text-lg sm:text-[22px] tabular-nums min-w-[4ch] text-right"
+				className="text-[15px] sm:text-[17px] tabular-nums min-w-[4ch] text-right"
 				unitClassName="text-[10px] sm:text-xs"
 			/>
 		</div>
