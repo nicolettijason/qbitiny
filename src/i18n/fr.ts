@@ -14,6 +14,7 @@ export const fr: Record<TranslationKey, string> = {
 	"about.title": "À propos de qBitiny",
 	"about.upToDate": "Vous êtes à jour",
 	"about.updateAvailable": "Mise à jour disponible",
+	"about.versionAvailable": "{version} disponible",
 	"add.added.one": "Torrent ajouté",
 	"add.added.other": "{count} torrents ajoutés",
 	"add.autoTMM": "Gestion automatique du torrent",
