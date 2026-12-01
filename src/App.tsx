@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense } from "react";
 import { Loader2 } from "lucide-react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/sonner";
@@ -9,6 +9,7 @@ import { LoginForm } from "@/components/LoginForm";
 import { Layout } from "@/components/Layout";
 import { TorrentsView } from "@/components/torrents/TorrentsView";
 import { VersionCheckDialog } from "@/components/VersionCheckDialog";
+import { navigate, useRoute } from "@/lib/router";
 
 // Secondary tabs are split into their own chunks, loaded on first visit.
 const AddTorrentView = lazy(() =>
@@ -48,10 +49,8 @@ const queryClient = new QueryClient({
 	},
 });
 
-type Tab = "torrents" | "add" | "rss" | "search" | "logs" | "settings";
-
 function AppContent() {
-	const [activeTab, setActiveTab] = useState<Tab>("torrents");
+	const { tab: activeTab } = useRoute();
 	const { isAuthenticated, isLoading } = useAuth();
 	const appVersion = import.meta.env.VITE_APP_VERSION || "1.0.0";
 
@@ -70,7 +69,7 @@ function AppContent() {
 	return (
 		<>
 			<VersionCheckDialog currentVersion={appVersion} />
-			<Layout activeTab={activeTab} onTabChange={setActiveTab}>
+			<Layout activeTab={activeTab} onTabChange={(tab) => navigate({ tab })}>
 				{/* Kept mounted (only hidden) so search, filters, page and selection
 				    survive tab switches. */}
 				<div hidden={activeTab !== "torrents"}>

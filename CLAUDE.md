@@ -34,13 +34,17 @@ npm run demo:build
 ```
 main.tsx                 ThemeProvider (next-themes, classe "dark")
 App.tsx                  QueryClientProvider > StorageProvider > AuthProvider > AppContent
-                         Navigation par état local (activeTab), PAS de router.
+                         Onglet actif lu dans l'URL via lib/router.ts (hash router maison).
                          Onglets : torrents | add | rss | search | logs | settings
                          TorrentsView est chargé directement ; les autres vues via React.lazy + Suspense
 lib/api.ts               QBittorrentClient : wrapper fetch de l'API WebUI v2 (/api/v2/...), gère la
                          session (checkSession, re-login auto sur 401/403)
                          export `qbitClient` = demoClient si VITE_DEMO_MODE=true
 lib/demoClient.ts        Faux client avec données mockées (même interface que l'API)
+lib/router.ts            Hash router : `#/<onglet>` et `#/torrents/<hash>` (dialog de détail ouvert).
+                         useRoute() (useSyncExternalStore), navigate(route, { replace }),
+                         closeRoute() = history.back() si l'entrée a été poussée par l'app
+                         (fermer = bouton Retour), sinon replace (lien direct). Type `Tab` + TABS.
 lib/github.ts            getLatestRelease() + compareVersions() (API GitHub releases/latest)
 hooks/useApi.ts          Hooks React Query (queries + mutations) autour de qbitClient ;
                          useTorrents() = synchro incrémentale via /sync/maindata
@@ -55,7 +59,8 @@ helpers/index.ts         formatSize, formatTime, formatDate, labels/couleurs d'�
 constants/index.ts       defaultPreferences (dont colonnes par défaut), columnsDictionary, locales qBittorrent
 types/index.ts           Types API (Torrent, TorrentFile, TorrentTracker, Peers, RSS, Search, Log, Preferences…)
 components/
-  Layout.tsx             Header (vitesses DL/UP, toggle thème), sidebar desktop, bottom nav mobile,
+  Layout.tsx             Header (vitesses DL/UP, menu thème clair/sombre/système), sidebar desktop,
+                         bottom nav mobile (4 onglets + « Plus » : Logs, Settings, thème, logout),
                          titre d'onglet dynamique "DL: x | UP: y" (option)
   LoginForm.tsx
   VersionCheckDialog.tsx Popup de nouvelle version (l'UI est entièrement en anglais)
@@ -111,7 +116,6 @@ Alias d'import : `@/` → `src/`.
 ## Dette technique connue
 
 - `TorrentsView.tsx` et `TorrentDetailDialog.tsx` sont très gros ; candidats au découpage.
-- Type `Tab` dupliqué dans `App.tsx` et `Layout.tsx`.
 - `npm run lint` remonte ~28 erreurs préexistantes (params `_x` inutilisés dans `demoClient`, `react-refresh/only-export-components` sur les contextes et composants shadcn, imports inutilisés…). Vérifier qu'une modif n'en ajoute pas, plutôt que viser 0.
 - Indentation mixte (tabs majoritaires, quelques fichiers en 2 espaces / quotes simples comme `RSSView`, `LogsView`, `main.tsx`). Suivre le style du fichier modifié.
 

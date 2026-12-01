@@ -1,6 +1,5 @@
-import { Moon, Sun } from "lucide-react";
+import { Monitor, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
-import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
 	Card,
@@ -36,26 +35,27 @@ export function AppearanceSettingsCard() {
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
-				<div className="flex items-center justify-between">
-					<Label>{t("appearance.theme")}</Label>
-					<Button
-						variant="outline"
-						size="sm"
-						onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-						className="gap-2"
-					>
-						{theme === "dark" ? (
-							<>
-								<Moon className="h-4 w-4" />
-								<span>{t("appearance.dark")}</span>
-							</>
-						) : (
-							<>
+				<div className="flex items-center justify-between gap-4">
+					<Label htmlFor="theme">{t("appearance.theme")}</Label>
+					<Select value={theme ?? "system"} onValueChange={setTheme}>
+						<SelectTrigger id="theme" className="w-48">
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value="light">
 								<Sun className="h-4 w-4" />
-								<span>{t("appearance.light")}</span>
-							</>
-						)}
-					</Button>
+								{t("appearance.light")}
+							</SelectItem>
+							<SelectItem value="dark">
+								<Moon className="h-4 w-4" />
+								{t("appearance.dark")}
+							</SelectItem>
+							<SelectItem value="system">
+								<Monitor className="h-4 w-4" />
+								{t("appearance.system")}
+							</SelectItem>
+						</SelectContent>
+					</Select>
 				</div>
 				<div className="flex items-center justify-between gap-4 mt-4">
 					<Label htmlFor="language">{t("appearance.language")}</Label>

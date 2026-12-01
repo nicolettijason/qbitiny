@@ -4,7 +4,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card";
 import { useAuth } from "@/hooks/useAuth";
 import { useStorage } from "@/contexts/StorageContext";
 import { useTranslation } from "@/i18n";
@@ -43,11 +49,14 @@ export function LoginForm() {
 			<Card className="w-full max-w-sm">
 				<CardHeader className="space-y-1">
 					<CardTitle
-						className="text-2xl text-center"
+						className="text-2xl text-center font-normal"
 						style={{ fontFamily: "Silkscreen" }}
 					>
-						qBittorrent
+						qbitiny
 					</CardTitle>
+					<CardDescription className="text-center">
+						{t("login.subtitle")}
+					</CardDescription>
 				</CardHeader>
 				<CardContent>
 					<form onSubmit={handleSubmit} className="space-y-4">
