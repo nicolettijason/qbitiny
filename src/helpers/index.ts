@@ -92,6 +92,19 @@ export function getStateColor(state: string, completedOn: number): string {
 	return "text-muted-foreground";
 }
 
+/** Progress bar colour: same hue as the state label. */
+export function getStateBarColor(state: string, completedOn: number): string {
+	// Literal class names: Tailwind only generates classes it finds in the code.
+	const bars: Record<string, string> = {
+		"text-state-downloading": "bg-state-downloading",
+		"text-state-seeding": "bg-state-seeding",
+		"text-state-completed": "bg-state-completed",
+		"text-state-paused": "bg-state-paused",
+		"text-destructive": "bg-destructive",
+	};
+	return bars[getStateColor(state, completedOn)] ?? "bg-muted-foreground/60";
+}
+
 const STATE_LABEL_KEYS: Record<string, TranslationKey> = {
 	downloading: "state.downloading",
 	pausedDL: "state.paused",

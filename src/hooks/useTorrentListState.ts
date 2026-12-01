@@ -152,6 +152,10 @@ export function useTorrentListState(
 	defaults: TorrentListDefaults,
 ) {
 	const [selected, setSelected] = useState<Set<string>>(new Set());
+	// Shift+click / Shift+arrow ranges start at the anchor; the cursor is the
+	// row moved by the arrow keys.
+	const [anchor, setAnchor] = useState<string | null>(null);
+	const [cursor, setCursor] = useState<string | null>(null);
 	const [sortField, setSortField] = useState<Columns>(defaults.sortField);
 	const [sortDirection, setSortDirection] = useState<SortDirection>(
 		defaults.sortDirection,
@@ -276,6 +280,60 @@ export function useTorrentListState(
 			else next.delete(hash);
 			return next;
 		});
+		setAnchor(hash);
+		setCursor(hash);
+	};
+
+	const hashesBetween = (from: string, to: string) => {
+		const a = sortedTorrents.findIndex((t) => t.hash === from);
+		const b = sortedTorrents.findIndex((t) => t.hash === to);
+		if (a < 0 || b < 0) return [to];
+		return sortedTorrents
+			.slice(Math.min(a, b), Math.max(a, b) + 1)
+			.map((t) => t.hash);
+	};
+
+	/**
+	 * Row click, file-manager style: plain click selects only this row,
+	 * Ctrl/Cmd+click toggles it, Shift+click selects the range from the anchor.
+	 */
+	const handleRowClick = (
+		hash: string,
+		modifiers: { shift: boolean; toggle: boolean },
+	) => {
+		if (modifiers.shift && anchor) {
+			const range = hashesBetween(anchor, hash);
+			setSelected((prev) =>
+				modifiers.toggle ? new Set([...prev, ...range]) : new Set(range),
+			);
+		} else if (modifiers.toggle) {
+			handleSelect(hash, !selected.has(hash));
+			return;
+		} else {
+			setSelected(new Set([hash]));
+			setAnchor(hash);
+		}
+		setCursor(hash);
+	};
+
+	/** Arrow keys: move the selection (or extend it with Shift). */
+	const moveSelection = (delta: number, extend: boolean) => {
+		if (sortedTorrents.length === 0) return;
+		const index = sortedTorrents.findIndex((t) => t.hash === cursor);
+		const nextIndex =
+			index < 0
+				? delta > 0
+					? 0
+					: sortedTorrents.length - 1
+				: Math.min(sortedTorrents.length - 1, Math.max(0, index + delta));
+		const hash = sortedTorrents[nextIndex].hash;
+		if (extend && anchor) setSelected(new Set(hashesBetween(anchor, hash)));
+		else {
+			setSelected(new Set([hash]));
+			setAnchor(hash);
+		}
+		setCursor(hash);
+		setCurrentPage(Math.floor(nextIndex / PAGE_SIZE) + 1);
 	};
 
 	const handleSelectAll = (checked: boolean) => {
@@ -283,13 +341,20 @@ export function useTorrentListState(
 		else setSelected(new Set());
 	};
 
-	const clearSelection = () => setSelected(new Set());
+	const clearSelection = () => {
+		setSelected(new Set());
+		setAnchor(null);
+		setCursor(null);
+	};
 
 	return {
 		selected,
 		clearSelection,
 		handleSelect,
 		handleSelectAll,
+		handleRowClick,
+		moveSelection,
+		cursor,
 		sortField,
 		sortDirection,
 		handleSort,
