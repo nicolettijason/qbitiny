@@ -134,6 +134,7 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
 							<div className="flex items-center gap-3 sm:gap-5">
 								<SpeedReadout
 									direction="down"
+									idle={!transferInfo.dl_info_speed}
 									label={t("detail.download")}
 									speed={transferInfoData?.dlSpeed ?? ""}
 									total={transferInfoData?.dlData ?? ""}
@@ -142,6 +143,7 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
 								/>
 								<SpeedReadout
 									direction="up"
+									idle={!transferInfo.up_info_speed}
 									label={t("detail.upload")}
 									speed={transferInfoData?.upSpeed ?? ""}
 									total={transferInfoData?.upData ?? ""}
