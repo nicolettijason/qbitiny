@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
 	Download,
 	Plus,
@@ -21,6 +21,7 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ThemeMenu, ThemeRadioItems } from "@/components/ThemeMenu";
+import { SpeedReadout } from "@/components/SpeedReadout";
 import { cn } from "@/lib/utils";
 import type { Tab } from "@/lib/router";
 import { useAuth } from "@/hooks/useAuth";
@@ -39,6 +40,9 @@ interface LayoutProps {
 	children: React.ReactNode;
 }
 
+/** Transfer info is polled every 3 s: 20 samples = the last minute. */
+const SPARKLINE_SAMPLES = 20;
+
 /** Tabs kept in the mobile bottom bar; the others go in its "More" menu. */
 const MOBILE_BAR_TABS: Tab[] = ["torrents", "add", "search", "rss"];
 
@@ -48,7 +52,8 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
 	// would get a new session anyway.
 	const { logout, authBypassed } = useAuth();
 	const { sizeUnit, interactiveTabTitle } = useStoragePreferences();
-	const { data: transferInfo } = useTransferInfo(interactiveTabTitle);
+	const { data: transferInfo, dataUpdatedAt } =
+		useTransferInfo(interactiveTabTitle);
 	const { data: altSpeedLimits } = useAltSpeedLimits();
 	const toggleAltSpeedLimits = useToggleAltSpeedLimits();
 
@@ -68,6 +73,22 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
 			icon: <Settings className="h-5 w-5" />,
 		},
 	];
+
+	// Last minute of global speeds (one sample per poll) for the sparklines.
+	// Keyed on the fetch time: React Query keeps the same object when the
+	// values did not change, and a steady speed is still a sample.
+	const [speedHistory, setSpeedHistory] = useState<{
+		updatedAt: number;
+		dl: number[];
+		up: number[];
+	}>({ updatedAt: 0, dl: [], up: [] });
+	if (transferInfo && dataUpdatedAt !== speedHistory.updatedAt) {
+		setSpeedHistory({
+			updatedAt: dataUpdatedAt,
+			dl: [...speedHistory.dl, transferInfo.dl_info_speed].slice(-SPARKLINE_SAMPLES),
+			up: [...speedHistory.up, transferInfo.up_info_speed].slice(-SPARKLINE_SAMPLES),
+		});
+	}
 
 	const moreTabActive = !MOBILE_BAR_TABS.includes(activeTab);
 	const mobileTabClass =
@@ -106,25 +127,23 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
 					{/* Transfer stats */}
 					<div className="flex items-center gap-3">
 						{transferInfo ? (
-							<div className="flex items-center gap-2 text-xs">
-								<div className="flex items-center gap-1 bg-muted/60 rounded px-2 py-1 text-[10px] sm:text-xs whitespace-nowrap">
-									<span className="text-state-downloading font-bold" aria-hidden="true">↓</span>
-									<span className="font-medium">
-										{transferInfoData?.dlSpeed}
-									</span>
-									<span className="text-muted-foreground hidden sm:inline">
-										({transferInfoData?.dlData})
-									</span>
-								</div>
-								<div className="flex items-center gap-1 bg-muted/60 rounded text-[10px] sm:text-xs py-1 px-2 whitespace-nowrap">
-									<span className="text-state-seeding font-bold" aria-hidden="true">↑</span>
-									<span className="font-medium">
-										{transferInfoData?.upSpeed}
-									</span>
-									<span className="text-muted-foreground hidden sm:inline">
-										({transferInfoData?.upData})
-									</span>
-								</div>
+							<div className="flex items-center gap-3 sm:gap-5">
+								<SpeedReadout
+									direction="down"
+									label={t("detail.download")}
+									speed={transferInfoData?.dlSpeed ?? ""}
+									total={transferInfoData?.dlData ?? ""}
+									history={speedHistory.dl}
+									max={Math.max(...speedHistory.dl, 0) * 1.25}
+								/>
+								<SpeedReadout
+									direction="up"
+									label={t("detail.upload")}
+									speed={transferInfoData?.upSpeed ?? ""}
+									total={transferInfoData?.upData ?? ""}
+									history={speedHistory.up}
+									max={Math.max(...speedHistory.up, 0) * 1.25}
+								/>
 							</div>
 						) : (
 							<Loader2 className="animate-spin h-5 w-5 text-muted-foreground" />
