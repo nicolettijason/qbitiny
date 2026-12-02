@@ -360,12 +360,15 @@ export function useTorrentListState(
 		setCurrentPage(Math.floor(nextIndex / PAGE_SIZE) + 1);
 	};
 
-	/** Header checkbox and Ctrl+A: the torrents of the current page. */
+	/**
+	 * Header checkbox and Ctrl+A: add or remove the torrents of the current
+	 * page. The selection made on other pages is kept (Esc clears it all).
+	 */
 	const pageHashes = paginatedTorrents.map((t) => t.hash);
 	const allPageSelected =
 		pageHashes.length > 0 && pageHashes.every((hash) => selected.has(hash));
 	const handleSelectAll = (checked: boolean) => {
-		if (checked) setSelected(new Set(pageHashes));
+		if (checked) setSelected((prev) => new Set([...prev, ...pageHashes]));
 		else
 			setSelected((prev) => {
 				const next = new Set(prev);
