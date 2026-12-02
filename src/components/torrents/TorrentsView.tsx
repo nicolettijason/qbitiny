@@ -265,6 +265,8 @@ export function TorrentsView() {
 		clearSelection,
 		handleSelect,
 		handleSelectAll,
+		allPageSelected,
+		selectAllFiltered,
 		handleRowClick,
 		moveSelection,
 		cursor,
@@ -774,6 +776,18 @@ export function TorrentsView() {
 					<span className="text-sm font-medium whitespace-nowrap mr-1">
 						{tp("torrents.selected", selected.size)}
 					</span>
+					{/* The header checkbox and Ctrl+A only take the page; going
+					    further is this explicit second step. */}
+					{allPageSelected && selected.size < sortedTorrents.length && (
+						<Button
+							variant="link"
+							size="sm"
+							className="px-1.5 whitespace-nowrap text-state-downloading underline underline-offset-4"
+							onClick={selectAllFiltered}
+						>
+							{tp("torrents.selectAllFiltered", sortedTorrents.length)}
+						</Button>
+					)}
 					<Button
 						variant="ghost"
 						size="sm"
@@ -897,10 +911,7 @@ export function TorrentsView() {
 									<TableRow>
 										<TableHead className="w-[40px]">
 											<Checkbox
-												checked={
-													selected.size === sortedTorrents.length &&
-													sortedTorrents.length > 0
-												}
+												checked={allPageSelected}
 												onCheckedChange={handleSelectAll}
 												aria-label={t("torrents.selectAll")}
 											/>
