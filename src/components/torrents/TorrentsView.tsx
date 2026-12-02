@@ -267,6 +267,7 @@ export function TorrentsView() {
 		handleSelectAll,
 		handleRowClick,
 		moveSelection,
+		handleCheckboxRange,
 		cursor,
 		sortField,
 		sortDirection,
@@ -980,6 +981,12 @@ export function TorrentsView() {
 														<TableCell>
 															<Checkbox
 																checked={isSelected}
+																onClick={(e) => {
+																	// Shift: select the range, not just this box.
+																	if (!e.shiftKey) return;
+																	e.preventDefault();
+																	handleCheckboxRange(torrent.hash);
+																}}
 																onCheckedChange={(checked) =>
 																	handleSelect(torrent.hash, !!checked)
 																}
@@ -1076,6 +1083,11 @@ export function TorrentsView() {
 							<div className="flex items-center gap-2 px-3 pt-3 pb-1">
 								<Checkbox
 									checked={selected.has(torrent.hash)}
+									onClick={(e) => {
+										if (!e.shiftKey) return;
+										e.preventDefault();
+										handleCheckboxRange(torrent.hash);
+									}}
 									onCheckedChange={(checked) =>
 										handleSelect(torrent.hash, !!checked)
 									}

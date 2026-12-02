@@ -316,6 +316,30 @@ export function useTorrentListState(
 		setCursor(hash);
 	};
 
+	/**
+	 * Shift+click on a checkbox: the whole range from the anchor takes the
+	 * new state of the clicked box (checked or unchecked), like in a mail
+	 * client. Without an anchor it is a plain toggle.
+	 */
+	const handleCheckboxRange = (hash: string) => {
+		const check = !selected.has(hash);
+		if (!anchor) {
+			handleSelect(hash, check);
+			return;
+		}
+		const range = hashesBetween(anchor, hash);
+		setSelected((prev) => {
+			const next = new Set(prev);
+			for (const h of range) {
+				if (check) next.add(h);
+				else next.delete(h);
+			}
+			return next;
+		});
+		setAnchor(hash);
+		setCursor(hash);
+	};
+
 	/** Arrow keys: move the selection (or extend it with Shift). */
 	const moveSelection = (delta: number, extend: boolean) => {
 		if (sortedTorrents.length === 0) return;
@@ -354,6 +378,7 @@ export function useTorrentListState(
 		handleSelectAll,
 		handleRowClick,
 		moveSelection,
+		handleCheckboxRange,
 		cursor,
 		sortField,
 		sortDirection,
