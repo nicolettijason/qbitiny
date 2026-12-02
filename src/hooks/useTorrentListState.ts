@@ -336,10 +336,26 @@ export function useTorrentListState(
 		setCurrentPage(Math.floor(nextIndex / PAGE_SIZE) + 1);
 	};
 
+	/** Header checkbox and Ctrl+A: the torrents of the current page. */
+	const pageHashes = paginatedTorrents.map((t) => t.hash);
+	const allPageSelected =
+		pageHashes.length > 0 && pageHashes.every((hash) => selected.has(hash));
 	const handleSelectAll = (checked: boolean) => {
-		if (checked) setSelected(new Set(sortedTorrents.map((t) => t.hash)));
-		else setSelected(new Set());
+		if (checked) setSelected(new Set(pageHashes));
+		else
+			setSelected((prev) => {
+				const next = new Set(prev);
+				for (const hash of pageHashes) next.delete(hash);
+				return next;
+			});
 	};
+
+	/**
+	 * Every torrent of the filtered list, all pages. Only offered from the
+	 * selection bar once the page is selected, so it is never a single slip.
+	 */
+	const selectAllFiltered = () =>
+		setSelected(new Set(sortedTorrents.map((t) => t.hash)));
 
 	const clearSelection = () => {
 		setSelected(new Set());
@@ -352,6 +368,8 @@ export function useTorrentListState(
 		clearSelection,
 		handleSelect,
 		handleSelectAll,
+		allPageSelected,
+		selectAllFiltered,
 		handleRowClick,
 		moveSelection,
 		cursor,
