@@ -10,7 +10,7 @@ import {
   DialogTitle, 
   DialogTrigger 
 } from '@/components/ui/dialog'
-import { useRSSFeeds, useRSSItems, useAddRSSFeed, useRemoveRSSFeed } from '@/hooks/useApi'
+import { useRSSFeeds, useAddRSSFeed, useRemoveRSSFeed, useMarkRSSAsRead } from '@/hooks/useApi'
 import { toast } from '@/hooks/use-toast'
 import { useTranslation } from "@/i18n";
 import { activateOnKey } from "@/helpers";
@@ -20,13 +20,15 @@ export function RSSView() {
   const [selectedFeed, setSelectedFeed] = useState<string | null>(null)
   const [newFeedUrl, setNewFeedUrl] = useState('')
   
+  // Feeds come with their articles; the selection is the feed's item path.
   const { data: feedsData, isLoading: feedsLoading } = useRSSFeeds()
-  const { data: itemsData, isLoading: itemsLoading } = useRSSItems(selectedFeed || '')
   const addFeed = useAddRSSFeed()
   const removeFeed = useRemoveRSSFeed()
+  const markAsRead = useMarkRSSAsRead()
 
-  const feeds = feedsData?.feeds || []
-  const items = itemsData?.articles || []
+  const feeds = feedsData || []
+  const currentFeed = feeds.find((feed) => feed.path === selectedFeed)
+  const items = currentFeed?.articles || []
 
   const handleAddFeed = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -41,10 +43,10 @@ export function RSSView() {
     }
   }
 
-  const handleRemoveFeed = async (uid: string) => {
+  const handleRemoveFeed = async (path: string) => {
     try {
-      await removeFeed.mutateAsync(uid)
-      if (selectedFeed === uid) {
+      await removeFeed.mutateAsync(path)
+      if (selectedFeed === path) {
         setSelectedFeed(null)
       }
       toast(t("rss.feedRemoved"))
@@ -119,23 +121,30 @@ export function RSSView() {
             </Dialog>
           </div>
         ) : (
-          feeds.map((feed) => (
+          feeds.map((feed) => {
+            const unreadCount = feed.articles.filter((a) => !a.isRead).length
+            return (
             <Card 
-              key={feed.uid}
-              className={`cursor-pointer hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selectedFeed === feed.uid ? 'border-primary' : ''}`}
-              onClick={() => setSelectedFeed(feed.uid)}
+              key={feed.path}
+              className={`cursor-pointer hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selectedFeed === feed.path ? 'border-primary' : ''}`}
+              onClick={() => setSelectedFeed(feed.path)}
               role="button"
-              aria-pressed={selectedFeed === feed.uid}
-              {...activateOnKey(() => setSelectedFeed(feed.uid))}
+              aria-pressed={selectedFeed === feed.path}
+              {...activateOnKey(() => setSelectedFeed(feed.path))}
             >
               <CardContent className="p-3">
                 <div className="flex items-start justify-between">
                   <div className="min-w-0 flex-1">
                     <p className="font-medium text-sm truncate">{feed.title}</p>
                     <p className="text-xs text-muted-foreground truncate">{feed.url}</p>
-                    {feed.unreadCount > 0 && (
+                    {feed.isLoading ? (
+                      <p className="text-xs text-muted-foreground">{t("rss.feedLoading")}</p>
+                    ) : feed.hasError ? (
+                      <p className="text-xs text-destructive">{t("rss.feedError")}</p>
+                    ) : null}
+                    {unreadCount > 0 && (
                       <span className="text-xs bg-primary text-primary-foreground px-1.5 py-0.5 rounded">
-                        {feed.unreadCount}
+                        {unreadCount}
                       </span>
                     )}
                   </div>
@@ -145,7 +154,7 @@ export function RSSView() {
                     className="h-8 w-8"
                     onClick={(e) => {
                       e.stopPropagation()
-                      handleRemoveFeed(feed.uid)
+                      handleRemoveFeed(feed.path)
                     }}
                     onKeyDown={(e) => e.stopPropagation()}
                     aria-label={t("rss.removeFeed", { name: feed.title })}
@@ -155,30 +164,39 @@ export function RSSView() {
                 </div>
               </CardContent>
             </Card>
-          ))
+            )
+          })
         )}
       </div>
 
       {/* Articles */}
       <div className="flex-1">
-        {selectedFeed ? (
-          itemsLoading ? (
-            <div className="text-center py-8 text-muted-foreground">{t("rss.loadingArticles")}</div>
-          ) : items.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">{t("rss.noArticles")}</div>
+        {currentFeed ? (
+          items.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              {currentFeed.isLoading ? t("rss.loadingArticles") : t("rss.noArticles")}
+            </div>
           ) : (
             <div className="space-y-2">
-              {items.map((item) => (
+              {items.map((item) => {
+                // Articles without a page link still point to their torrent.
+                const href = item.link || item.torrentURL
+                const open = () => {
+                  if (!item.isRead)
+                    markAsRead.mutate({ itemPath: currentFeed.path, articleId: item.id })
+                }
+                return (
                 <Card key={item.id}>
                   <CardContent className="p-3">
                     <div className="flex items-start gap-2">
                       <Rss className="h-4 w-4 mt-1 text-muted-foreground flex-shrink-0" />
                       <div className="min-w-0 flex-1">
                         <a
-                          href={item.url}
+                          href={href}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="font-medium text-sm hover:underline"
+                          onClick={open}
+                          className={`text-sm hover:underline ${item.isRead ? 'text-muted-foreground' : 'font-medium'}`}
                         >
                           {item.title}
                         </a>
@@ -191,18 +209,23 @@ export function RSSView() {
                           </p>
                         )}
                       </div>
-                      <a
-                        href={item.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex-shrink-0"
-                      >
-                        <ExternalLink className="h-4 w-4" />
-                      </a>
+                      {href && (
+                        <a
+                          href={href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={open}
+                          className="flex-shrink-0"
+                          aria-label={t("rss.openArticle", { title: item.title })}
+                        >
+                          <ExternalLink className="h-4 w-4" />
+                        </a>
+                      )}
                     </div>
                   </CardContent>
                 </Card>
-              ))}
+                )
+              })}
             </div>
           )
         ) : (
