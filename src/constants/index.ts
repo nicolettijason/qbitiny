@@ -1,5 +1,5 @@
 // src/constants/index.ts
-import type { TorrentListDefaults } from "@/types";
+import type { TorrentContentLayout, TorrentListDefaults } from "@/types";
 
 type ColumnEntry = { active: boolean; order: number };
 
@@ -38,7 +38,7 @@ export const defaultPreferences = {
 	save_path: "",
 	temp_path: "",
 	temp_path_enabled: false,
-	create_subfolder_enabled: true,
+	torrent_content_layout: "Original" as TorrentContentLayout,
 	start_paused_enabled: false,
 	auto_tmm_enabled: false,
 	queueing_enabled: false,

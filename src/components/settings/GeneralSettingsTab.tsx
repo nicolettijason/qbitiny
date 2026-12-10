@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip } from "radix-ui";
-import { Preferences } from "@/types";
+import type { Preferences, TorrentContentLayout } from "@/types";
 import { qbittorrentLocales } from "@/constants";
 import { useTranslation } from "@/i18n";
 
@@ -108,17 +108,31 @@ export function GeneralSettingsTab({
 					/>
 					<Label htmlFor="temp_path_enabled">{t("settings.general.enableTemp")}</Label>
 				</div>
-				<div className="flex items-center space-x-2">
-					<Checkbox
-						id="create_subfolder_enabled"
-						checked={preferences.create_subfolder_enabled}
-						onCheckedChange={(checked) =>
-							onUpdatePreference("create_subfolder_enabled", !!checked)
-						}
-					/>
-					<Label htmlFor="create_subfolder_enabled">
-						{t("settings.general.createSubfolder")}
+				<div className="space-y-2">
+					<Label htmlFor="torrent_content_layout">
+						{t("settings.general.contentLayout")}
 					</Label>
+					<select
+						id="torrent_content_layout"
+						className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+						value={preferences.torrent_content_layout}
+						onChange={(e) =>
+							onUpdatePreference(
+								"torrent_content_layout",
+								e.target.value as TorrentContentLayout,
+							)
+						}
+					>
+						<option value="Original">
+							{t("settings.general.layoutOriginal")}
+						</option>
+						<option value="Subfolder">
+							{t("settings.general.layoutSubfolder")}
+						</option>
+						<option value="NoSubfolder">
+							{t("settings.general.layoutNoSubfolder")}
+						</option>
+					</select>
 				</div>
 				<div className="flex items-center space-x-2">
 					<Checkbox

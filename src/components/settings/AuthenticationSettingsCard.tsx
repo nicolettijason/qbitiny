@@ -31,6 +31,9 @@ interface AuthenticationSettingsCardProps {
 	) => void;
 	/** `extra` carries the write-only fields (the new password). */
 	onSave: (extra?: Record<string, unknown>) => Promise<boolean>;
+	/** Write-only new password, kept by the settings to count as unsaved. */
+	newPassword: string;
+	onNewPasswordChange: (password: string) => void;
 }
 
 // Same minimum lengths as qBittorrent's own Web UI.
@@ -43,11 +46,11 @@ export function AuthenticationSettingsCard({
 	saving,
 	onUpdatePreference,
 	onSave,
+	newPassword,
+	onNewPasswordChange: setNewPassword,
 }: AuthenticationSettingsCardProps) {
 	const { t } = useTranslation();
 	const { authBypassed, refreshAuthBypass, updateCredentials } = useAuth();
-	// qBittorrent never returns the password: this field only sets a new one.
-	const [newPassword, setNewPassword] = useState("");
 	const [error, setError] = useState("");
 	const [confirmOpen, setConfirmOpen] = useState(false);
 	// Bypass options as saved on the server, to detect when one is turned off.
