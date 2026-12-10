@@ -22,10 +22,14 @@ interface Pending {
 const hasFiles = (e: DragEvent) =>
 	!!e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files");
 
+const isDialogOpen = () => !!document.querySelector("[role=dialog]");
+
 /**
  * Adds torrents from anywhere in the app: paste a magnet / link (outside a
  * text field) or drop .torrent files on the window, and the add dialog opens
- * pre-filled. Disabled on the Add tab, which has its own fields.
+ * pre-filled. Disabled on the Add tab, which has its own fields, and while
+ * a dialog is open; a file dropped outside a drop zone is still never
+ * opened by the browser (which would leave the app).
  */
 export function GlobalAddTorrent({ enabled }: { enabled: boolean }) {
 	const { t } = useTranslation();
@@ -35,13 +39,11 @@ export function GlobalAddTorrent({ enabled }: { enabled: boolean }) {
 	const dragDepth = useRef(0);
 
 	useEffect(() => {
-		if (!enabled) return;
 		const open = (links: string, files: File[]) =>
 			setPending((prev) => ({ links, files, id: (prev?.id ?? 0) + 1 }));
 
 		const onPaste = (e: ClipboardEvent) => {
-			if (isTypingTarget(e.target) || document.querySelector("[role=dialog]"))
-				return;
+			if (!enabled || isTypingTarget(e.target) || isDialogOpen()) return;
 			const files = Array.from(e.clipboardData?.files ?? []).filter(isTorrentFile);
 			const { links } = parseTorrentLinks(e.clipboardData?.getData("text") ?? "");
 			if (links.length === 0 && files.length === 0) return;
@@ -49,12 +51,12 @@ export function GlobalAddTorrent({ enabled }: { enabled: boolean }) {
 			open(links.join("\n"), files);
 		};
 		const onDragEnter = (e: DragEvent) => {
-			if (!hasFiles(e)) return;
+			if (!enabled || !hasFiles(e) || isDialogOpen()) return;
 			dragDepth.current += 1;
 			setDragging(true);
 		};
 		const onDragLeave = (e: DragEvent) => {
-			if (!hasFiles(e)) return;
+			if (!enabled || !hasFiles(e)) return;
 			dragDepth.current = Math.max(0, dragDepth.current - 1);
 			if (dragDepth.current === 0) setDragging(false);
 		};
@@ -66,6 +68,7 @@ export function GlobalAddTorrent({ enabled }: { enabled: boolean }) {
 			e.preventDefault();
 			dragDepth.current = 0;
 			setDragging(false);
+			if (!enabled || isDialogOpen()) return;
 			const files = Array.from(e.dataTransfer?.files ?? []).filter(isTorrentFile);
 			if (files.length > 0) open("", files);
 		};

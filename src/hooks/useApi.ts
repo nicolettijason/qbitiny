@@ -1,6 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { qbitClient } from "@/lib/api";
-import type { AddTorrentOptions, Preferences, Torrent } from "@/types";
+import type {
+	AddTorrentOptions,
+	LogEntry,
+	Preferences,
+	Torrent,
+} from "@/types";
 
 export function useAppVersion() {
 	return useQuery({
@@ -294,12 +299,29 @@ export function useRemoveRSSFeed() {
 	});
 }
 
+/** Log entries kept while the Logs view is open (the view shows 100). */
+const MAX_LOG_ENTRIES = 1000;
+
+/**
+ * Only the entries newer than the last one received are fetched at each
+ * poll. The cache is dropped when the Logs view is left (gcTime 0), so
+ * reopening it starts over, e.g. after qBittorrent restarted and its log
+ * ids began again from 0.
+ */
 export function useLogs() {
+	const queryClient = useQueryClient();
 	return useQuery({
 		queryKey: ["logs"],
-		queryFn: () => qbitClient.getLogs(true, -1),
+		queryFn: async () => {
+			const previous = queryClient.getQueryData<LogEntry[]>(["logs"]) ?? [];
+			const lastId = previous.length > 0 ? previous[previous.length - 1].id : -1;
+			const fresh = await qbitClient.getLogs(true, lastId);
+			if (fresh.length === 0) return previous;
+			return [...previous, ...fresh].slice(-MAX_LOG_ENTRIES);
+		},
 		enabled: !!qbitClient.isConfigured(),
 		refetchInterval: 5000,
+		gcTime: 0,
 	});
 }
 
