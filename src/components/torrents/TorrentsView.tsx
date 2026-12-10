@@ -87,6 +87,7 @@ import {
 	isForcedState,
 	isStoppedState,
 	isTypingTarget,
+	progressPercent,
 } from "@/helpers";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -257,9 +258,9 @@ export function TorrentsView() {
 		torrentListDefaults,
 		setTorrentListDefaults,
 	} = useStoragePreferences();
-	const [tableSettings] = useState<ColumnsConfig>(() =>
-		getStoredTableSettings(tableViewSettings),
-	);
+	// Read on every render: the list stays mounted while the columns are
+	// changed in the settings.
+	const tableSettings: ColumnsConfig = getStoredTableSettings(tableViewSettings);
 	const {
 		selected,
 		clearSelection,
@@ -406,7 +407,7 @@ export function TorrentsView() {
 				</span>
 			),
 			progress: (torrent) => {
-				const pct = Math.round(torrent.progress * 100);
+				const pct = progressPercent(torrent.progress);
 				const barColor = getStateBarColor(torrent.state, torrent.completion_on);
 				return (
 					<div className="flex items-center gap-2">
@@ -1075,7 +1076,7 @@ export function TorrentsView() {
 				{paginatedTorrents.map((torrent) => {
 					const isActive = !isStoppedState(torrent.state);
 					const isForced = isForcedState(torrent.state);
-					const progressPct = Math.round(torrent.progress * 100);
+					const progressPct = progressPercent(torrent.progress);
 					const barColor = getStateBarColor(
 						torrent.state,
 						torrent.completion_on,

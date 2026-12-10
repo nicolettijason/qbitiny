@@ -7,6 +7,7 @@ import type {
 	TorrentStateFilter,
 } from "@/types";
 import type { TFunction } from "@/i18n";
+import { isStoppedState } from "@/helpers";
 
 export const PAGE_SIZE = 20;
 
@@ -57,7 +58,8 @@ function matchesTorrentState(
 				torrentState === "allocating"
 			);
 		case "seeding":
-			return torrentState.includes("UP") && !torrentState.includes("stopped");
+			// Neither "stoppedUP" (qBittorrent 5) nor "pausedUP" (4.x).
+			return torrentState.includes("UP") && !isStoppedState(torrentState);
 		case "completed":
 			return isCompleted;
 		case "paused":
@@ -258,6 +260,20 @@ export function useTorrentListState(
 	]);
 
 	const totalPages = Math.max(1, Math.ceil(sortedTorrents.length / PAGE_SIZE));
+	// The list shrank (torrents deleted or removed elsewhere, finished ones
+	// leaving a filter…): stay on its last page rather than an empty one.
+	if (currentPage > totalPages) setCurrentPage(totalPages);
+
+	// Only listed torrents stay selected: once deleted, removed by another
+	// client or hidden by the search/filters, a torrent must not be counted
+	// nor acted on by the selection bar.
+	const listedHashes = useMemo(
+		() => new Set(sortedTorrents.map((t) => t.hash)),
+		[sortedTorrents],
+	);
+	if (Array.from(selected).some((hash) => !listedHashes.has(hash)))
+		setSelected(new Set(Array.from(selected).filter((h) => listedHashes.has(h))));
+
 	const paginatedTorrents = sortedTorrents.slice(
 		(currentPage - 1) * PAGE_SIZE,
 		currentPage * PAGE_SIZE,

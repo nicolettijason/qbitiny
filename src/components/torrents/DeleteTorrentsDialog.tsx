@@ -71,7 +71,8 @@ function DeleteTorrentsDialogContent({
 
 	const targets =
 		torrents?.filter((torrent) => request.hashes.includes(torrent.hash)) ?? [];
-	const count = request.hashes.length;
+	// Torrents removed meanwhile (e.g. by another client) are not counted.
+	const count = torrents ? targets.length : request.hashes.length;
 	const totalSize = targets.reduce((acc, torrent) => acc + torrent.size, 0);
 	const listed = targets.slice(0, MAX_LISTED_NAMES);
 	const hidden = count - listed.length;
