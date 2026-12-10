@@ -30,12 +30,21 @@ function isTab(value: string): value is Tab {
 	return (TABS as readonly string[]).includes(value);
 }
 
+/** A malformed escape (e.g. a hand-typed "%") must not crash the app. */
+function safeDecode(value: string): string | null {
+	try {
+		return decodeURIComponent(value);
+	} catch {
+		return null;
+	}
+}
+
 export function parseHash(hash: string): Route {
 	const [tab = "", torrent] = hash.replace(/^#\/?/, "").split("/");
 	if (!isTab(tab)) return { tab: "torrents", torrent: null };
 	return {
 		tab,
-		torrent: tab === "torrents" && torrent ? decodeURIComponent(torrent) : null,
+		torrent: tab === "torrents" && torrent ? safeDecode(torrent) : null,
 	};
 }
 
@@ -62,9 +71,31 @@ export function useRoute(): Route {
 }
 
 let navigationGuard: (() => boolean) | null = null;
+// Last route the app accepted, to put it back when the guard refuses a
+// Back/Forward move or a hand-edited URL.
+let currentHash = window.location.hash;
 
 /**
- * Lets a view refuse to be left through navigate() (e.g. unsaved settings):
+ * Back/Forward and URL edits change the URL before the app hears of it:
+ * ask the guard then, and restore the previous route if it says stay.
+ * Registered at load, so before useRoute's listeners, which then see the
+ * restored URL and do not re-render.
+ */
+function guardHistoryChange() {
+	const hash = window.location.hash;
+	if (hash === currentHash) return;
+	if (navigationGuard && !navigationGuard()) {
+		window.history.pushState({ qbitiny: true }, "", currentHash);
+		return;
+	}
+	currentHash = hash;
+}
+window.addEventListener("popstate", guardHistoryChange);
+window.addEventListener("hashchange", guardHistoryChange);
+
+/**
+ * Lets a view refuse to be left (e.g. unsaved settings), through navigate()
+ * as well as the browser's Back/Forward buttons:
  * the guard returns false to stay. Returns the function that removes it.
  */
 export function setNavigationGuard(guard: () => boolean) {
@@ -84,6 +115,7 @@ export function navigate(
 	if (replace) window.history.replaceState(window.history.state, "", hash);
 	// Entries pushed by the app are flagged, see closeRoute.
 	else window.history.pushState({ qbitiny: true }, "", hash);
+	currentHash = hash;
 	window.dispatchEvent(new Event(NAVIGATE_EVENT));
 }
 
