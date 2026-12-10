@@ -269,15 +269,22 @@ export interface TransferInfo {
 	up_rate_limit: number;
 }
 
+/** Content layout of added torrents (folder created or not). */
+export type TorrentContentLayout = "Original" | "Subfolder" | "NoSubfolder";
+
 export interface Preferences {
 	columns: ColumnsConfig;
 	locale: string;
 	save_path: string;
 	temp_path: string;
 	temp_path_enabled: boolean;
-	create_subfolder_enabled: boolean;
+	/** Replaces create_subfolder_enabled since qBittorrent 4.3.2. */
+	torrent_content_layout: TorrentContentLayout;
+	/**
+	 * "Start paused" as shown in the settings. qBittorrent 5 renamed it
+	 * add_stopped_enabled: both are read and written.
+	 */
 	start_paused_enabled: boolean;
-	/** qBittorrent 5 name of start_paused_enabled. */
 	add_stopped_enabled?: boolean;
 	auto_tmm_enabled: boolean;
 	queueing_enabled: boolean;

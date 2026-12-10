@@ -37,6 +37,8 @@ export function SettingsView() {
 		updatePreference,
 		dirtySections,
 		discardChanges,
+		newPassword,
+		setNewPassword,
 	} = useSettingsPreferences();
 	const [savingAll, setSavingAll] = useState(false);
 
@@ -116,6 +118,8 @@ export function SettingsView() {
 						saving={saving}
 						onUpdatePreference={updatePreference}
 						onSave={handleSave}
+						newPassword={newPassword}
+						onNewPasswordChange={setNewPassword}
 					/>
 				</TabsContent>
 

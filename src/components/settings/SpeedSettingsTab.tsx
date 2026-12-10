@@ -42,9 +42,10 @@ export function SpeedSettingsTab({
 					<Input
 						id="dl_limit"
 						type="number"
+						min={0}
 						value={preferences.dl_limit}
 						onChange={(e) =>
-							onUpdatePreference("dl_limit", parseInt(e.target.value) || 0)
+							onUpdatePreference("dl_limit", Math.max(0, parseInt(e.target.value) || 0))
 						}
 					/>
 				</div>
@@ -53,9 +54,10 @@ export function SpeedSettingsTab({
 					<Input
 						id="up_limit"
 						type="number"
+						min={0}
 						value={preferences.up_limit}
 						onChange={(e) =>
-							onUpdatePreference("up_limit", parseInt(e.target.value) || 0)
+							onUpdatePreference("up_limit", Math.max(0, parseInt(e.target.value) || 0))
 						}
 					/>
 				</div>
@@ -64,11 +66,12 @@ export function SpeedSettingsTab({
 					<Input
 						id="alt_dl_limit"
 						type="number"
+						min={0}
 						value={preferences.alt_dl_limit}
 						onChange={(e) =>
 							onUpdatePreference(
 								"alt_dl_limit",
-								parseInt(e.target.value) || 0,
+								Math.max(0, parseInt(e.target.value) || 0)
 							)
 						}
 					/>
@@ -78,11 +81,12 @@ export function SpeedSettingsTab({
 					<Input
 						id="alt_up_limit"
 						type="number"
+						min={0}
 						value={preferences.alt_up_limit}
 						onChange={(e) =>
 							onUpdatePreference(
 								"alt_up_limit",
-								parseInt(e.target.value) || 0,
+								Math.max(0, parseInt(e.target.value) || 0)
 							)
 						}
 					/>

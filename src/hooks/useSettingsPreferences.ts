@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Preferences } from "@/types";
 import { defaultPreferences } from "@/constants";
@@ -15,7 +16,7 @@ export const SETTINGS_SECTIONS = {
 		"save_path",
 		"temp_path",
 		"temp_path_enabled",
-		"create_subfolder_enabled",
+		"torrent_content_layout",
 		"start_paused_enabled",
 		"auto_tmm_enabled",
 	],
@@ -48,9 +49,20 @@ export type SettingsSection = keyof typeof SETTINGS_SECTIONS;
 /** Speed limits: KiB/s in the UI, bytes/s in the API (-1/0 kept as is). */
 const SPEED_FIELDS = new Set<keyof Preferences>(SETTINGS_SECTIONS.speed);
 
+/**
+ * Bytes/s to KiB/s. A limit under 1 KiB/s shows as 1, not 0: 0 means
+ * "unlimited", and saving it would lift the limit.
+ */
+const toKiB = (bytes: number) =>
+	bytes > 0 ? Math.max(1, Math.round(bytes / 1024)) : bytes;
+
 export function useSettingsPreferences() {
 	const { t } = useTranslation();
+	const queryClient = useQueryClient();
 	const { tableViewSettings } = useStoragePreferences();
+	// New Web UI password: write-only (qBittorrent never returns it), so it
+	// lives beside the preferences, and counts as an unsaved edit.
+	const [newPassword, setNewPassword] = useState("");
 	const [preferences, setPreferences] = useState<Preferences>(
 		defaultPreferences as Preferences,
 	);
@@ -73,22 +85,12 @@ export function useSettingsPreferences() {
 				...defaultPreferences,
 				...prefs,
 				columns: getStoredTableSettings(tableViewSettings),
-				dl_limit:
-					prefs.dl_limit > 0
-						? Math.round(prefs.dl_limit / 1024)
-						: prefs.dl_limit,
-				up_limit:
-					prefs.up_limit > 0
-						? Math.round(prefs.up_limit / 1024)
-						: prefs.up_limit,
-				alt_dl_limit:
-					prefs.alt_dl_limit > 0
-						? Math.round(prefs.alt_dl_limit / 1024)
-						: prefs.alt_dl_limit,
-				alt_up_limit:
-					prefs.alt_up_limit > 0
-						? Math.round(prefs.alt_up_limit / 1024)
-						: prefs.alt_up_limit,
+				start_paused_enabled:
+					prefs.add_stopped_enabled ?? prefs.start_paused_enabled ?? false,
+				dl_limit: toKiB(prefs.dl_limit),
+				up_limit: toKiB(prefs.up_limit),
+				alt_dl_limit: toKiB(prefs.alt_dl_limit),
+				alt_up_limit: toKiB(prefs.alt_up_limit),
 			} as Preferences;
 			setPreferences(loaded);
 			setSavedPreferences(loaded);
@@ -124,8 +126,13 @@ export function useSettingsPreferences() {
 						? value * 1024
 						: value;
 			}
+			// qBittorrent 5 name (older versions ignore unknown keys).
+			if ("start_paused_enabled" in prefsToSave)
+				prefsToSave.add_stopped_enabled = prefsToSave.start_paused_enabled;
 
 			await qbitClient.setPreferences({ ...prefsToSave, ...extra });
+			// Defaults shown elsewhere (e.g. the add form) come from this query.
+			queryClient.invalidateQueries({ queryKey: ["preferences"] });
 			setSavedPreferences((prev) => {
 				const next = { ...prev };
 				for (const field of fields)
@@ -157,14 +164,17 @@ export function useSettingsPreferences() {
 
 	const dirtySections = (
 		Object.keys(SETTINGS_SECTIONS) as SettingsSection[]
-	).filter((section) =>
-		(SETTINGS_SECTIONS[section] as (keyof Preferences)[]).some(
-			(field) => preferences[field] !== savedPreferences[field],
-		),
+	).filter(
+		(section) =>
+			(section === "authentication" && newPassword !== "") ||
+			(SETTINGS_SECTIONS[section] as (keyof Preferences)[]).some(
+				(field) => preferences[field] !== savedPreferences[field],
+			),
 	);
 
 	/** Puts back the last loaded/saved values of every section. */
 	const discardChanges = () => {
+		setNewPassword("");
 		setPreferences((prev) => {
 			const next = { ...prev };
 			for (const fields of Object.values(SETTINGS_SECTIONS))
@@ -177,6 +187,8 @@ export function useSettingsPreferences() {
 	return {
 		dirtySections,
 		discardChanges,
+		newPassword,
+		setNewPassword,
 		preferences,
 		setPreferences,
 		loading,
