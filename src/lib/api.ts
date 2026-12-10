@@ -53,6 +53,7 @@ class QBittorrentClient {
 	private password: string;
 	private authenticated = false;
 	private pendingLogin: Promise<boolean> | null = null;
+	private authLostListeners = new Set<() => void>();
 
 	constructor(username?: string, password?: string) {
 		this.username = username || DEFAULT_USER;
@@ -71,6 +72,18 @@ class QBittorrentClient {
 
 	isConfigured(): boolean {
 		return this.authenticated;
+	}
+
+	/**
+	 * Called when the session is gone and cannot be renewed (no password in
+	 * memory, or it was refused): the app must ask to log in again. Returns
+	 * the function that removes the listener.
+	 */
+	onAuthLost(listener: () => void) {
+		this.authLostListeners.add(listener);
+		return () => {
+			this.authLostListeners.delete(listener);
+		};
 	}
 
 	private async request<T>(
@@ -95,6 +108,10 @@ class QBittorrentClient {
 
 		if (!response.ok) {
 			if (response.status === 403 || response.status === 401) {
+				if (this.authenticated) {
+					this.authenticated = false;
+					this.authLostListeners.forEach((listener) => listener());
+				}
 				throw new Error("Authentication required");
 			}
 			throw new Error(`Request failed: ${response.status} - ${responseText}`);
@@ -116,6 +133,9 @@ class QBittorrentClient {
 			method: "POST",
 			body: formData,
 		});
+		// Too many failed attempts: qBittorrent bans the IP for a while. Not
+		// the same as wrong credentials, so not reported as such.
+		if (response.status === 403) throw new Error("banned");
 		// qBittorrent < 5.2 answers 200 with "Ok." / "Fails." (even on wrong
 		// credentials); 5.2+ answers 204 No Content on success.
 		const body = await response.text();

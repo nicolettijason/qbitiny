@@ -48,6 +48,12 @@ export function useTransferInfo(enableBackgroundRefetch = false) {
 const torrentSync = { rid: 0, torrents: new Map<string, Torrent>() };
 let pendingSync: Promise<unknown> = Promise.resolve();
 
+/** Forgets the synced list (logout, lost session): the next sync is full. */
+export function resetTorrentSync() {
+	torrentSync.rid = 0;
+	torrentSync.torrents = new Map();
+}
+
 // Syncs run one after another so that each one starts from the latest rid.
 function syncTorrents(): Promise<Torrent[]> {
 	const next = pendingSync.catch(() => {}).then(applyNextSync);
