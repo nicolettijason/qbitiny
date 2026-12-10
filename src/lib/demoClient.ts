@@ -605,10 +605,11 @@ class DemoQBittorrentClient {
 	// eslint-disable-next-line @typescript-eslint/no-unused-vars
 	async getLogs(
 		_normal: boolean = true,
-		_lastId: number = -1,
+		lastId: number = -1,
 	): Promise<LogEntry[]> {
 		const now = Math.floor(Date.now() / 1000);
-		return [
+		// Oldest first and only after lastId, like qBittorrent.
+		const entries: LogEntry[] = [
 			{
 				id: 1,
 				timestamp: now - 60,
@@ -641,6 +642,9 @@ class DemoQBittorrentClient {
 				message: 'Torrent category "Movies" created',
 			},
 		];
+		return entries
+			.sort((a, b) => a.id - b.id)
+			.filter((entry) => entry.id > lastId);
 	}
 }
 

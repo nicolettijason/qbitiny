@@ -19,6 +19,8 @@ export const getStoredTableSettings = (
  */
 export function formatSize(bytes: number, sizeUnit?: string): string {
 	sizeUnit = sizeUnit || "B";
+	// qBittorrent uses -1 for sizes it does not know yet (e.g. no metadata).
+	if (bytes < 0 || !Number.isFinite(bytes)) return "—";
 	if (!bytes) return `0 ${sizeUnit}`;
 	const k = 1024;
 	const sizes = [
@@ -29,7 +31,11 @@ export function formatSize(bytes: number, sizeUnit?: string): string {
 		`T${sizeUnit}`,
 		`P${sizeUnit}`,
 	];
-	const i = Math.floor(Math.log(bytes) / Math.log(k));
+	// Within the units above: under 1 byte (fractions) or over 1023 PiB.
+	const i = Math.min(
+		sizes.length - 1,
+		Math.max(0, Math.floor(Math.log(bytes) / Math.log(k))),
+	);
 	return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
 }
 
