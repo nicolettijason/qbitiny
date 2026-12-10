@@ -6,12 +6,16 @@ import React, {
 	useRef,
 	ReactNode,
 } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { qbitClient } from "@/lib/api";
+import { resetTorrentSync } from "@/hooks/useApi";
 import { useStorage } from "@/contexts/StorageContext";
 
 interface AuthContextType {
 	isAuthenticated: boolean;
 	isLoading: boolean;
+	/** The session ended by itself (not a logout): the login form says so. */
+	sessionExpired: boolean;
 	/** qBittorrent does not require authentication for this client. */
 	authBypassed: boolean;
 	username: string;
@@ -36,8 +40,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	const [isAuthenticated, setIsAuthenticated] = useState(false);
 	const [isLoading, setIsLoading] = useState(true);
 	const [authBypassed, setAuthBypassed] = useState(false);
+	const [sessionExpired, setSessionExpired] = useState(false);
 	const storage = useStorage();
+	const queryClient = useQueryClient();
 	const initialized = useRef(false);
+
+	// Data of the previous session must not show up after logging in again.
+	const clearSessionData = () => {
+		queryClient.clear();
+		resetTorrentSync();
+	};
+
+	// The session expired and could not be renewed (no remembered password,
+	// or it was refused): back to the login form instead of a UI whose
+	// requests all fail.
+	useEffect(
+		() =>
+			qbitClient.onAuthLost(() => {
+				setIsAuthenticated(false);
+				setSessionExpired(true);
+				clearSessionData();
+			}),
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+		[],
+	);
 
 	// On startup: if qBittorrent bypasses authentication for this client,
 	// there is nothing to log into (nor out of). Otherwise reuse qBittorrent's
@@ -57,9 +83,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			}
 			if (await qbitClient.checkSession()) return true;
 			if (qbitUser && qbitPass) {
-				const success = await qbitClient.login().catch(() => false);
-				if (!success) storage.setQbitPass("");
-				return success;
+				// Only forget the password when qBittorrent refused it, not when
+				// it could not be reached or banned this IP for a while.
+				const success = await qbitClient.login().catch(() => null);
+				if (success === false) storage.setQbitPass("");
+				return !!success;
 			}
 			return false;
 		};
@@ -83,6 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		const success = await qbitClient.login();
 		if (!success) throw new Error("invalid_credentials");
 		storage.setQbitPass(rememberMe ? password : "");
+		setSessionExpired(false);
 		setIsAuthenticated(true);
 	};
 
@@ -90,8 +119,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		storage.setQbitPass("");
 		try {
 			await qbitClient.logout();
+		} catch (error) {
+			// Server unreachable: the local session is dropped all the same.
+			console.error("Logout failed:", error);
 		} finally {
 			setIsAuthenticated(false);
+			setSessionExpired(false);
+			clearSessionData();
 		}
 	};
 
@@ -110,6 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			value={{
 				isAuthenticated,
 				isLoading,
+				sessionExpired,
 				authBypassed,
 				username: qbitClient.getUsername(),
 				login,

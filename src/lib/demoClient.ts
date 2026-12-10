@@ -31,6 +31,11 @@ class DemoQBittorrentClient {
 		return true;
 	}
 
+	// eslint-disable-next-line @typescript-eslint/no-unused-vars
+	onAuthLost(_listener: () => void) {
+		return () => {};
+	}
+
 	async login(): Promise<boolean> {
 		this.isLoggedIn = true;
 		return true;

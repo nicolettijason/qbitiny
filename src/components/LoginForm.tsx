@@ -24,7 +24,7 @@ export function LoginForm() {
 	const [showPassword, setShowPassword] = useState(false);
 	const [error, setError] = useState("");
 	const [isSubmitting, setIsSubmitting] = useState(false);
-	const { login } = useAuth();
+	const { login, sessionExpired } = useAuth();
 
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
@@ -35,10 +35,13 @@ export function LoginForm() {
 			// On success the form unmounts (App shows the main UI).
 			await login(username, password, rememberMe);
 		} catch (err) {
+			const message = err instanceof Error ? err.message : "";
 			setError(
-				err instanceof Error && err.message === "invalid_credentials"
+				message === "invalid_credentials"
 					? t("login.invalidCredentials")
-					: t("login.failed"),
+					: message === "banned"
+						? t("login.banned")
+						: t("login.failed"),
 			);
 			setIsSubmitting(false);
 		}
@@ -116,6 +119,11 @@ export function LoginForm() {
 								{t("login.rememberMe")}
 							</Label>
 						</div>
+						{sessionExpired && !error && (
+							<p role="status" className="text-sm text-muted-foreground">
+								{t("login.sessionExpired")}
+							</p>
+						)}
 						{error && (
 							<p id="login-error" role="alert" className="text-sm text-destructive">
 								{error}
