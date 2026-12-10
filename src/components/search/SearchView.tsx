@@ -46,7 +46,7 @@ import {
 import { toast } from "@/hooks/use-toast";
 import { useStoragePreferences } from "@/hooks/useStoragePreferences";
 import { qbitClient } from "@/lib/api";
-import { useSearchPlugins } from "@/hooks/useApi";
+import { useAddTorrents, useSearchPlugins } from "@/hooks/useApi";
 import type { SearchResult } from "@/types";
 import { formatSize } from "@/helpers";
 import { useTranslation } from "@/i18n";
@@ -60,6 +60,9 @@ type SortField =
 type SortDirection = "asc" | "desc";
 
 const PAGE_SIZE = 20;
+
+const resultKey = (result: SearchResult) =>
+	`${result.siteUrl}|${result.fileUrl}|${result.fileName}`;
 const POLL_INTERVAL_MS = 1000;
 // Safety net in case the server never reports the end of the search.
 const MAX_SEARCH_DURATION_MS = 10 * 60 * 1000;
@@ -79,18 +82,19 @@ export function SearchView() {
 	const [selectedResult, setSelectedResult] = useState<SearchResult | null>(
 		null,
 	);
-	const [isDownloading, setIsDownloading] = useState(false);
-	const [expandedResult, setExpandedResult] = useState<number | null>(null);
+	const addTorrents = useAddTorrents();
+	const isDownloading = addTorrents.isPending;
+	// Keyed by result, not by position: results keep arriving and moving.
+	const [expandedResult, setExpandedResult] = useState<string | null>(null);
 	const cancelSearchRef = useRef(false);
 	const currentSearchIdRef = useRef<number | null>(null);
 	const { sizeUnit } = useStoragePreferences();
 
-	// Leaving the view stops the polling loop and the search on the server.
+	// Leaving the view stops the polling loop, which then deletes the search
+	// on the server (see handleSearch).
 	useEffect(
 		() => () => {
 			cancelSearchRef.current = true;
-			const id = currentSearchIdRef.current;
-			if (id != null) qbitClient.stopSearch(id).catch(() => {});
 		},
 		[],
 	);
@@ -98,15 +102,21 @@ export function SearchView() {
 	const handleSearch = async (e: React.FormEvent) => {
 		e.preventDefault();
 		if (!query.trim()) return;
+		// qBittorrent refuses a search (409) when no plugin is enabled.
+		if (pluginsData && enabledPlugins.length === 0) {
+			toast.error(t("search.noPlugins"));
+			return;
+		}
 		cancelSearchRef.current = false;
 		setIsSearching(true);
 		setSearched(true);
 		setResults([]);
 		setCurrentPage(1);
+		setExpandedResult(null);
 
+		let id: number | null = null;
 		try {
-			const { id } = await qbitClient.startSearch(query);
-
+			({ id } = await qbitClient.startSearch(query));
 			currentSearchIdRef.current = id;
 
 			if (!id) {
@@ -114,7 +124,9 @@ export function SearchView() {
 				return;
 			}
 			// Poll until the plugins are done (status leaves "Running"), the
-			// user cancels, or the view is left.
+			// user cancels, or the view is left. Each poll only asks for the
+			// results not received yet.
+			let collected: SearchResult[] = [];
 			const startedAt = Date.now();
 			while (
 				!cancelSearchRef.current &&
@@ -123,21 +135,17 @@ export function SearchView() {
 				await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
 				if (cancelSearchRef.current) break;
 
-				const { results: searchResults, status } =
-					await qbitClient.getSearchResults(id);
+				const { results: batch, status } = await qbitClient.getSearchResults(
+					id,
+					collected.length,
+				);
 
-				if (searchResults && searchResults.length > 0) {
-					setResults(searchResults);
+				if (batch && batch.length > 0) {
+					collected = [...collected, ...batch];
+					setResults(collected);
 				}
 
-				if (status !== "Running") {
-					currentSearchIdRef.current = null;
-					break;
-				}
-			}
-			// Timed out: don't leave the search running on the server.
-			if (currentSearchIdRef.current != null && !cancelSearchRef.current) {
-				qbitClient.stopSearch(id).catch(() => {});
+				if (status !== "Running") break;
 			}
 		} catch (err) {
 			console.error("Search error:", err);
@@ -145,6 +153,9 @@ export function SearchView() {
 				t("search.unavailable"),
 			);
 		} finally {
+			// The results are kept here: free them (and stop the search if it
+			// timed out or was cancelled) on the server.
+			if (id) qbitClient.deleteSearch(id).catch(() => {});
 			setIsSearching(false);
 			currentSearchIdRef.current = null;
 			cancelSearchRef.current = false;
@@ -200,21 +211,20 @@ export function SearchView() {
 		}
 	};
 
+	// Through the shared mutation, so the torrent list refreshes at once.
 	const handleDownload = async () => {
 		if (!selectedResult?.fileUrl) return;
 
-		setIsDownloading(true);
 		try {
-			await qbitClient.addTorrents([selectedResult.fileUrl], []);
+			await addTorrents.mutateAsync({ urls: [selectedResult.fileUrl] });
 			toast.success(t("search.added"));
 			setSelectedResult(null);
 		} catch (err) {
 			console.error("Download error:", err);
 			toast.error(t("common.addTorrentFailed"));
-		} finally {
-			setIsDownloading(false);
 		}
 	};
+
 
 	const SortIcon = ({ field }: { field: SortField }) => {
 		if (sortField !== field)
@@ -465,39 +475,6 @@ export function SearchView() {
 									</Table>
 								</div>
 
-								{/* Pagination */}
-								{totalPages > 1 && (
-									<div className="flex items-center justify-between px-4 py-2 border-t">
-										<div className="text-sm text-muted-foreground">
-											{t("search.showing", {
-												from: (currentPage - 1) * PAGE_SIZE + 1,
-												to: Math.min(currentPage * PAGE_SIZE, sortedResults.length),
-												total: sortedResults.length,
-											})}
-										</div>
-										<div className="flex items-center gap-2">
-											<Button
-												variant="outline"
-												size="sm"
-												onClick={() => setCurrentPage((p) => p - 1)}
-												disabled={currentPage === 1}
-											>
-												<ChevronLeft className="h-4 w-4" />
-											</Button>
-											<span className="text-sm">
-												{t("common.pageOf", { page: currentPage, total: totalPages })}
-											</span>
-											<Button
-												variant="outline"
-												size="sm"
-												onClick={() => setCurrentPage((p) => p + 1)}
-												disabled={currentPage === totalPages}
-											>
-												<ChevronRight className="h-4 w-4" />
-											</Button>
-										</div>
-									</div>
-								)}
 							</CardContent>
 						</Card>
 					</div>
@@ -505,7 +482,8 @@ export function SearchView() {
 					{/* Mobile Cards */}
 					<div className="md:hidden space-y-2">
 						{paginatedResults.map((result, index) => {
-							const isExpanded = expandedResult === index;
+							const key = resultKey(result);
+							const isExpanded = expandedResult === key;
 							return (
 								<Card key={index} className="py-3">
 									<CardContent className="px-3">
@@ -571,7 +549,7 @@ export function SearchView() {
 												className="h-6 w-6 flex-shrink-0"
 												onClick={(e) => {
 													e.stopPropagation();
-													setExpandedResult(isExpanded ? null : index);
+													setExpandedResult(isExpanded ? null : key);
 												}}
 												aria-expanded={isExpanded}
 												aria-label={isExpanded ? t("common.collapse") : t("common.expand")}
@@ -617,6 +595,40 @@ export function SearchView() {
 							);
 						})}
 					</div>
+
+					{/* Pagination: below the table on desktop, the cards on mobile */}
+					{totalPages > 1 && (
+						<div className="flex items-center justify-between gap-2 px-2">
+							<div className="text-sm text-muted-foreground">
+								{t("search.showing", {
+									from: (currentPage - 1) * PAGE_SIZE + 1,
+									to: Math.min(currentPage * PAGE_SIZE, sortedResults.length),
+									total: sortedResults.length,
+								})}
+							</div>
+							<div className="flex items-center gap-2">
+								<Button
+									variant="outline"
+									size="sm"
+									onClick={() => setCurrentPage((p) => p - 1)}
+									disabled={currentPage === 1}
+								>
+									<ChevronLeft className="h-4 w-4" />
+								</Button>
+								<span className="text-sm">
+									{t("common.pageOf", { page: currentPage, total: totalPages })}
+								</span>
+								<Button
+									variant="outline"
+									size="sm"
+									onClick={() => setCurrentPage((p) => p + 1)}
+									disabled={currentPage === totalPages}
+								>
+									<ChevronRight className="h-4 w-4" />
+								</Button>
+							</div>
+						</div>
+					)}
 				</>
 			)}
 
