@@ -33,6 +33,15 @@ export function formatSize(bytes: number, sizeUnit?: string): string {
 	return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
 }
 
+/**
+ * Progress as a whole percentage. Never 100 before the end: 99.6 % shows
+ * as 99, not as a finished torrent.
+ */
+export function progressPercent(progress: number): number {
+	if (progress >= 1) return 100;
+	return Math.min(99, Math.round(progress * 100));
+}
+
 export function formatTime(seconds: number): string {
 	if (seconds < 0 || seconds >= 8640000) return "--";
 	if (seconds < 60) return `${seconds}s`;

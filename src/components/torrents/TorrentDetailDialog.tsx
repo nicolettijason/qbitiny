@@ -44,6 +44,7 @@ import {
 	getTrackerStatusLabel,
 	isStoppedState,
 	copyToClipboard,
+	progressPercent,
 } from "@/helpers";
 import type {
 	Torrent,
@@ -217,7 +218,7 @@ function FileTreeRow({
 				<span className="truncate flex-1">{node.name}</span>
 				{node.progress > 0 && node.progress < 1 && (
 					<span className="flex-shrink-0">
-						{Math.round(node.progress * 100)}%
+						{progressPercent(node.progress)}%
 					</span>
 				)}
 				<span className="flex-shrink-0">{formatSize(node.size, sizeUnit)}</span>
@@ -474,7 +475,7 @@ export function TorrentDetailDialog({
 	if (!torrent) return null;
 
 	const isActive = !isStoppedState(torrent.state);
-	const progressPct = Math.round(torrent.progress * 100);
+	const progressPct = progressPercent(torrent.progress);
 	const stateColor = getStateColor(torrent.state, torrent.completion_on);
 	const stateLabel = getStateLabel(torrent.state, torrent.completion_on, t);
 
