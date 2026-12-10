@@ -3,7 +3,6 @@ import type {
 	TorrentFile,
 	TorrentTracker,
 	RSSFeed,
-	RSSItem,
 	SearchResult,
 	LogEntry,
 	MainData,
@@ -474,80 +473,79 @@ class DemoQBittorrentClient {
 
 	async setForceStart(_hashes: string[], _forceStart: boolean): Promise<void> {}
 
-	async getRSSFeeds(): Promise<{ feeds: RSSFeed[] }> {
-		return {
-			feeds: [
-				{
-					uid: "feed1",
-					url: "https://example.com/rss/movies",
-					title: "Movie Releases",
-					unreadCount: 3,
-					hasError: false,
-				},
-				{
-					uid: "feed2",
-					url: "https://example.com/rss/tv",
-					title: "TV Shows",
-					unreadCount: 5,
-					hasError: false,
-				},
-				{
-					uid: "feed3",
-					url: "https://example.com/rss/software",
-					title: "Software Updates",
-					unreadCount: 1,
-					hasError: false,
-				},
-			],
-		};
-	}
-
-	// eslint-disable-next-line @typescript-eslint/no-unused-vars
-	async getRSSItems(_feedUid: string): Promise<{ articles: RSSItem[] }> {
-		return {
-			articles: [
-				{
-					id: "1",
-					feedUID: "feed1",
-					title: "Dune Part Two 2024 1080p",
-					url: "https://example.com/movie1",
-					author: "anon",
-					date: "2024-01-15",
-					description: "Some movie description",
-					isRead: false,
-				},
-				{
-					id: "2",
-					feedUID: "feed1",
-					title: "Oppenheimer 2023 2160p",
-					url: "https://example.com/movie2",
-					author: "anon",
-					date: "2024-01-14",
-					description: "Another movie",
-					isRead: false,
-				},
-				{
-					id: "3",
-					feedUID: "feed1",
-					title: "Past Lives 2023 720p",
-					url: "https://example.com/movie3",
-					author: "anon",
-					date: "2024-01-13",
-					description: "Indie film",
-					isRead: true,
-				},
-			],
-		};
+	async getRSSFeeds(): Promise<RSSFeed[]> {
+		return [
+			{
+				path: "Movie Releases",
+				uid: "feed1",
+				url: "https://example.com/rss/movies",
+				title: "Movie Releases",
+				hasError: false,
+				isLoading: false,
+				articles: [
+					{
+						id: "movie1",
+						title: "Dune Part Two 2024 1080p",
+						date: new Date(Date.now() - 1 * 86_400_000).toUTCString(),
+						author: "anon",
+						description: "Demo article",
+						link: "https://example.com/movie1",
+						torrentURL: "magnet:?xt=urn:btih:movie1",
+						isRead: false,
+					},
+					{
+						id: "movie2",
+						title: "Oppenheimer 2023 2160p",
+						date: new Date(Date.now() - 2 * 86_400_000).toUTCString(),
+						author: "anon",
+						description: "Demo article",
+						link: "https://example.com/movie2",
+						torrentURL: "magnet:?xt=urn:btih:movie2",
+						isRead: false,
+					},
+					{
+						id: "movie3",
+						title: "Past Lives 2023 720p",
+						date: new Date(Date.now() - 3 * 86_400_000).toUTCString(),
+						author: "anon",
+						description: "Demo article",
+						link: "https://example.com/movie3",
+						torrentURL: "magnet:?xt=urn:btih:movie3",
+						isRead: true,
+					},
+				],
+			},
+			{
+				path: "Linux\\Distributions",
+				uid: "feed2",
+				url: "https://example.com/rss/linux",
+				title: "Distributions",
+				hasError: false,
+				isLoading: false,
+				articles: [
+					{
+						id: "distro1",
+						title: "ubuntu-24.04-desktop-amd64.iso",
+						date: new Date(Date.now() - 1 * 86_400_000).toUTCString(),
+						author: "anon",
+						description: "Demo article",
+						link: "https://example.com/distro1",
+						torrentURL: "magnet:?xt=urn:btih:distro1",
+						isRead: false,
+					},
+				],
+			},
+		];
 	}
 
 	// eslint-disable-next-line @typescript-eslint/no-unused-vars
 	async addRSSFeed(_url: string): Promise<void> {}
 
 	// eslint-disable-next-line @typescript-eslint/no-unused-vars
-	async removeRSSFeed(_uid: string): Promise<void> {}
+	async removeRSSItem(_path: string): Promise<void> {}
 
 	// eslint-disable-next-line @typescript-eslint/no-unused-vars
-	async markAsRead(_uid: string, _articleId?: string): Promise<void> {}
+	async markRSSAsRead(_itemPath: string, _articleId?: string): Promise<void> {}
 
 	async getRSSRules(): Promise<{ rules: never[] }> {
 		return { rules: [] };

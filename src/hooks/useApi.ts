@@ -235,19 +235,34 @@ export function useSetForceStart() {
 	});
 }
 
+/**
+ * Feeds and their articles. A feed that was just added is fetched by
+ * qBittorrent in the background: poll quickly until none is loading.
+ */
 export function useRSSFeeds() {
 	return useQuery({
 		queryKey: ["rss", "feeds"],
 		queryFn: () => qbitClient.getRSSFeeds(),
 		enabled: !!qbitClient.isConfigured(),
+		refetchInterval: (query) =>
+			query.state.data?.some((feed) => feed.isLoading) ? 2000 : 60_000,
 	});
 }
 
-export function useRSSItems(feedUid: string) {
-	return useQuery({
-		queryKey: ["rss", "items", feedUid],
-		queryFn: () => qbitClient.getRSSItems(feedUid),
-		enabled: !!feedUid && !!qbitClient.isConfigured(),
+export function useMarkRSSAsRead() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: ({
+			itemPath,
+			articleId,
+		}: {
+			itemPath: string;
+			articleId?: string;
+		}) => qbitClient.markRSSAsRead(itemPath, articleId),
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: ["rss"] });
+		},
 	});
 }
 
@@ -266,7 +281,7 @@ export function useRemoveRSSFeed() {
 	const queryClient = useQueryClient();
 
 	return useMutation({
-		mutationFn: (uid: string) => qbitClient.removeRSSFeed(uid),
+		mutationFn: (path: string) => qbitClient.removeRSSItem(path),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["rss"] });
 		},

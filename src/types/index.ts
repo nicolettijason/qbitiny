@@ -187,24 +187,31 @@ export interface TorrentPeersResponse {
 
 export type TrackerStatus = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
+/** Article of an RSS feed, as returned by /api/v2/rss/items?withData=true. */
+export interface RSSArticle {
+	id: string;
+	title: string;
+	date?: string;
+	author?: string;
+	description?: string;
+	/** Page of the article. */
+	link?: string;
+	/** Torrent (or magnet) the article points to. */
+	torrentURL?: string;
+	isRead?: boolean;
+}
+
+/** RSS feed, flattened out of qBittorrent's folder tree. */
 export interface RSSFeed {
+	/** Item path in qBittorrent's RSS tree (folders joined with "\\"). */
+	path: string;
 	uid: string;
 	url: string;
 	title: string;
-	unreadCount: number;
 	hasError: boolean;
+	isLoading: boolean;
 	lastBuildDate?: string;
-}
-
-export interface RSSItem {
-	id: string;
-	feedUID: string;
-	title: string;
-	url: string;
-	author?: string;
-	date?: string;
-	description?: string;
-	isRead: boolean;
+	articles: RSSArticle[];
 }
 
 export interface RSSRule {

@@ -4,7 +4,6 @@ import type {
 	TorrentFile,
 	TorrentTracker,
 	RSSFeed,
-	RSSItem,
 	RSSRule,
 	SearchResult,
 	LogEntry,
@@ -18,6 +17,33 @@ import type {
 import { demoClient } from "./demoClient";
 
 const DEFAULT_USER = "admin";
+
+/** /rss/items tree: a folder maps names to feeds or sub-folders. */
+interface RSSTree {
+	[name: string]: RSSTree | Omit<RSSFeed, "path">;
+}
+
+const isRSSFeed = (
+	node: RSSTree | Omit<RSSFeed, "path">,
+): node is Omit<RSSFeed, "path"> =>
+	typeof (node as Omit<RSSFeed, "path">).uid === "string";
+
+function flattenRSSTree(tree: RSSTree, parent = ""): RSSFeed[] {
+	return Object.entries(tree).flatMap(([name, node]) => {
+		const path = parent ? `${parent}\\${name}` : name;
+		if (!isRSSFeed(node)) return flattenRSSTree(node, path);
+		return [
+			{
+				...node,
+				path,
+				title: node.title || name,
+				hasError: !!node.hasError,
+				isLoading: !!node.isLoading,
+				articles: node.articles ?? [],
+			},
+		];
+	});
+}
 
 // Authentication relies on qBittorrent's SID session cookie, which the browser
 // stores and sends itself (same origin). The password is only kept in memory,
@@ -309,12 +335,16 @@ class QBittorrentClient {
 		});
 	}
 
-	async getRSSFeeds(): Promise<{ feeds: RSSFeed[] }> {
-		return this.request("/api/v2/rss/feeds");
-	}
-
-	async getRSSItems(feedUid: string): Promise<{ articles: RSSItem[] }> {
-		return this.request(`/api/v2/rss/items?uid=${feedUid}`);
+	/**
+	 * Every feed with its articles. qBittorrent returns a tree of folders and
+	 * feeds keyed by name; it is flattened here, each feed keeping its item
+	 * path (names joined with "\"), which the other RSS endpoints take.
+	 */
+	async getRSSFeeds(): Promise<RSSFeed[]> {
+		const tree = await this.request<RSSTree>(
+			"/api/v2/rss/items?withData=true",
+		);
+		return flattenRSSTree(tree);
 	}
 
 	async addRSSFeed(url: string): Promise<void> {
@@ -327,19 +357,21 @@ class QBittorrentClient {
 		});
 	}
 
-	async removeRSSFeed(uid: string): Promise<void> {
+	/** Removes a feed or folder, by item path. */
+	async removeRSSItem(path: string): Promise<void> {
 		const formData = new URLSearchParams();
-		formData.append("uid", uid);
+		formData.append("path", path);
 
-		await this.request("/api/v2/rss/removeFeed", {
+		await this.request("/api/v2/rss/removeItem", {
 			method: "POST",
 			body: formData,
 		});
 	}
 
-	async markAsRead(uid: string, articleId?: string): Promise<void> {
+	/** Marks one article, or the whole feed without `articleId`, as read. */
+	async markRSSAsRead(itemPath: string, articleId?: string): Promise<void> {
 		const formData = new URLSearchParams();
-		formData.append("uid", uid);
+		formData.append("itemPath", itemPath);
 		if (articleId) formData.append("articleId", articleId);
 
 		await this.request("/api/v2/rss/markAsRead", {
