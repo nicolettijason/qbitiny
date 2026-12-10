@@ -411,7 +411,7 @@ class QBittorrentClient {
 	}
 
 	async startSearch(pattern: string): Promise<{ id: number }> {
-		const body = `pattern=${encodeURIComponent(pattern).replace(/%20/g, "+")}&plugins=all&category=all`;
+		const body = `pattern=${encodeURIComponent(pattern).replace(/%20/g, "+")}&plugins=enabled&category=all`;
 
 		return this.request("/api/v2/search/start", {
 			method: "POST",
@@ -433,10 +433,21 @@ class QBittorrentClient {
 		});
 	}
 
+	/** Results from `offset` on: polling only fetches the new ones. */
 	async getSearchResults(
 		id: number,
+		offset = 0,
 	): Promise<{ results: SearchResult[]; status: string }> {
-		return this.request(`/api/v2/search/results?id=${id}`);
+		return this.request(
+			`/api/v2/search/results?id=${id}&offset=${offset}`,
+		);
+	}
+
+	/** Stops the search if needed and frees its results on the server. */
+	async deleteSearch(id: number): Promise<void> {
+		const body = new URLSearchParams();
+		body.append("id", String(id));
+		await this.request("/api/v2/search/delete", { method: "POST", body });
 	}
 
 	async getLogs(

@@ -577,9 +577,14 @@ class DemoQBittorrentClient {
 	async stopSearch(_id: number): Promise<void> {}
 
 	// eslint-disable-next-line @typescript-eslint/no-unused-vars
+	async deleteSearch(_id: number): Promise<void> {}
+
+	// eslint-disable-next-line @typescript-eslint/no-unused-vars
 	async getSearchResults(
 		_id: number,
+		offset = 0,
 	): Promise<{ results: SearchResult[]; status: string }> {
+		if (offset > 0) return { results: [], status: "Stopped" };
 		return {
 			results: [
 				{
