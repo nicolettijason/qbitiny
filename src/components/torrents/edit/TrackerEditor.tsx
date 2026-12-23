@@ -7,8 +7,8 @@ import { useTorrentTrackers } from "@/hooks/useApi";
 import { cn } from "@/lib/utils";
 import { useTranslation, type TranslationKey } from "@/i18n";
 
-import { isValidTrackerUrl } from "./editForm";
 import { isTrackerChangesEmpty, type TrackerChanges } from "./editPlan";
+import { isPseudoTracker, isValidTrackerUrl } from "./trackers";
 
 interface Row {
 	key: number;
@@ -17,9 +17,6 @@ interface Row {
 	url: string;
 	removed: boolean;
 }
-
-/** DHT, PeX and LSD are listed with the trackers but cannot be edited. */
-const isPseudoTracker = (url: string) => /^\*\* \[.+\] \*\*$/.test(url);
 
 function rowError(row: Row, rows: Row[]): TranslationKey | null {
 	if (row.removed) return null;

@@ -12,7 +12,12 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
-import { useCategories, useTags } from "@/hooks/useApi";
+import {
+	refreshTorrentsTrackers,
+	useCategories,
+	useTags,
+	useTorrentsTrackers,
+} from "@/hooks/useApi";
 import { useStoragePreferences } from "@/hooks/useStoragePreferences";
 import { toast } from "@/hooks/use-toast";
 import { useTranslation, type TranslationKey } from "@/i18n";
@@ -31,6 +36,7 @@ import {
 	tagStates,
 	toChanges,
 	type BooleanField,
+	type BulkTrackerForm,
 	type EditForm,
 	type TextField,
 } from "./editForm";
@@ -42,6 +48,7 @@ import {
 	type TrackerChanges,
 } from "./editPlan";
 import { TrackerEditor } from "./TrackerEditor";
+import { BulkTrackerFields } from "./BulkTrackerFields";
 
 type Step = "form" | "review" | "running" | "results";
 
@@ -60,6 +67,14 @@ const FIELD_LABELS: Record<keyof EditForm, TranslationKey> = {
 	firstLastPiece: "edit.firstLastPiece",
 	superSeeding: "edit.superSeeding",
 	trackers: "edit.trackers",
+	bulkTrackers: "edit.trackers",
+};
+
+const EMPTY_BULK_TRACKERS: BulkTrackerForm = {
+	find: "",
+	replace: "",
+	add: "",
+	remove: "",
 };
 
 /**
@@ -141,8 +156,26 @@ function EditTorrentsContent({
 
 	const { changes, errors } = toChanges(form);
 	if (savePathLocked) delete changes.savePath;
-	const plan = buildEditPlan(targets, changes);
-	const hasErrors = Object.keys(errors).length > 0 || !trackersValid;
+	// Only the section on screen counts: if the selection drops to one
+	// torrent, the bulk tracker fields are hidden and must not be sent.
+	if (single) delete changes.bulkTrackers;
+	else delete changes.trackers;
+	// Several torrents: their trackers are read once a tracker change is
+	// typed, and the plan waits for all of them.
+	const bulkActive = !single && !!changes.bulkTrackers;
+	const trackerLists = useTorrentsTrackers(
+		single ? [] : targets.map((torrent) => torrent.hash),
+		bulkActive,
+	);
+	const trackersReady = trackerLists.loaded === targets.length;
+	const bulkPending = bulkActive && !trackersReady;
+	const plan = buildEditPlan(
+		targets,
+		changes,
+		trackersReady ? trackerLists.byHash : undefined,
+	);
+	const hasErrors =
+		Object.keys(errors).length > 0 || !trackersValid || bulkPending;
 	const needsReview =
 		targets.length > 1 || plan.some((operation) => operation.warnings.length > 0);
 
@@ -329,6 +362,41 @@ function EditTorrentsContent({
 		});
 	};
 
+	const setBulkTrackers = (value: BulkTrackerForm) =>
+		setForm((previous) => {
+			const next = { ...previous };
+			if (Object.values(value).some((text) => text.trim() !== ""))
+				next.bulkTrackers = value;
+			else delete next.bulkTrackers;
+			return next;
+		});
+
+	// Under the tracker fields: loading, then what the changes will do.
+	const bulkOperation = plan.find((operation) => operation.kind === "bulkTrackers");
+	let bulkStatus = t("edit.bulkHint");
+	if (bulkActive && trackerLists.failed > 0)
+		bulkStatus = tp("edit.trackersLoadFailed", trackerLists.failed);
+	else if (bulkPending)
+		bulkStatus = t("edit.trackersLoadingCount", {
+			loaded: trackerLists.loaded,
+			total: targets.length,
+		});
+	else if (bulkActive && !bulkOperation) bulkStatus = t("edit.bulkNoMatch");
+	else if (bulkOperation?.kind === "bulkTrackers") {
+		const count = (key: "edited" | "added" | "removed") =>
+			bulkOperation.value.reduce((sum, item) => sum + item[key].length, 0);
+		bulkStatus = t("edit.bulkPreview", {
+			torrents: tp("torrents.count", bulkOperation.targets.length),
+			changes: [
+				count("edited") > 0 && tp("edit.trackersEdited", count("edited")),
+				count("added") > 0 && tp("edit.trackersAdded", count("added")),
+				count("removed") > 0 && tp("edit.trackersRemoved", count("removed")),
+			]
+				.filter(Boolean)
+				.join(", "),
+		});
+	}
+
 	const apply = async () => {
 		setStep("running");
 		setRunningPlan(plan);
@@ -338,7 +406,21 @@ function EditTorrentsContent({
 		const fresh = (queryClient.getQueryData<Torrent[]>(["torrents"]) ?? []).filter(
 			(torrent) => hashes.includes(torrent.hash),
 		);
-		const latest = buildEditPlan(fresh, changes);
+		let trackersByHash: Awaited<ReturnType<typeof refreshTorrentsTrackers>> | undefined;
+		if (changes.bulkTrackers) {
+			try {
+				trackersByHash = await refreshTorrentsTrackers(
+					queryClient,
+					fresh.map((torrent) => torrent.hash),
+				);
+			} catch {
+				// Nothing was sent yet: back to the review, to try again.
+				toast.error(t("edit.trackersReloadFailed"));
+				setStep("review");
+				return;
+			}
+		}
+		const latest = buildEditPlan(fresh, changes, trackersByHash);
 		setRunningPlan(latest);
 		const outcome = await runEditPlan(latest);
 		await Promise.all([
@@ -373,7 +455,7 @@ function EditTorrentsContent({
 			"inactiveSeedingTimeLimit",
 			...(anyIncomplete ? (["sequential", "firstLastPiece"] as const) : []),
 			...(anyComplete ? (["superSeeding"] as const) : []),
-			...(single ? (["trackers"] as const) : []),
+			...(single ? (["trackers"] as const) : (["bulkTrackers"] as const)),
 		] satisfies (keyof EditForm)[]
 	)
 		.filter((field) => !(field in form))
@@ -430,9 +512,12 @@ function EditTorrentsContent({
 			</DialogHeader>
 
 			<div className="-mx-6 overflow-y-auto px-6 py-1">
-				{step === "form" && (
+				{/* Hidden rather than unmounted during the review, so Back finds
+				    the tracker editor's rows as they were left. */}
+				{step !== "results" && (
 					<form
 						id="edit-torrents-form"
+						hidden={step !== "form"}
 						className="grid grid-cols-[minmax(0,1fr)] gap-8"
 						onSubmit={(event) => {
 							event.preventDefault();
@@ -562,6 +647,27 @@ function EditTorrentsContent({
 										id="edit-trackers"
 										hash={single.hash}
 										onChange={onTrackersChange}
+									/>
+								</EditField>
+							</Section>
+						)}
+
+						{!single && (
+							<Section title={t("edit.trackers")}>
+								<EditField
+									id="edit-bulkTrackers"
+									label={t("edit.announceUrls")}
+									mixed={false}
+									modified={"bulkTrackers" in form}
+									onReset={() => reset("bulkTrackers")}
+									error={errors.bulkTrackers && t(errors.bulkTrackers)}
+									hint={bulkStatus}
+								>
+									<BulkTrackerFields
+										id="edit-bulkTrackers"
+										value={form.bulkTrackers ?? EMPTY_BULK_TRACKERS}
+										onChange={setBulkTrackers}
+										describedBy="edit-bulkTrackers-note"
 									/>
 								</EditField>
 							</Section>

@@ -1,10 +1,17 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+	useMutation,
+	useQueries,
+	useQuery,
+	useQueryClient,
+	type QueryClient,
+} from "@tanstack/react-query";
 import { qbitClient } from "@/lib/api";
 import type {
 	AddTorrentOptions,
 	LogEntry,
 	Preferences,
 	Torrent,
+	TorrentTracker,
 } from "@/types";
 
 export function useAppVersion() {
@@ -122,6 +129,67 @@ export function useTorrentTrackers(hash: string, isEnabled = true) {
 		enabled: isEnabled && !!hash && !!qbitClient.isConfigured(),
 		refetchInterval: 5000,
 	});
+}
+
+// Trackers of many torrents: one request per torrent, at most 4 at a time
+// so that a large selection does not flood qBittorrent.
+const MAX_TRACKER_REQUESTS = 4;
+let runningTrackerRequests = 0;
+const waitingTrackerRequests: (() => void)[] = [];
+
+async function fetchTrackersLimited(hash: string): Promise<TorrentTracker[]> {
+	if (runningTrackerRequests >= MAX_TRACKER_REQUESTS)
+		await new Promise<void>((resolve) => waitingTrackerRequests.push(resolve));
+	runningTrackerRequests++;
+	try {
+		return await qbitClient.getTorrentTrackers(hash);
+	} finally {
+		runningTrackerRequests--;
+		waitingTrackerRequests.shift()?.();
+	}
+}
+
+const trackersQuery = (hash: string) => ({
+	queryKey: ["torrent", hash, "trackers"],
+	queryFn: () => fetchTrackersLimited(hash),
+});
+
+/**
+ * Trackers of several torrents, loaded only while `isEnabled`. `byHash`
+ * holds the ones received so far.
+ */
+export function useTorrentsTrackers(hashes: string[], isEnabled: boolean) {
+	return useQueries({
+		queries: hashes.map((hash) => ({
+			...trackersQuery(hash),
+			enabled: isEnabled && !!qbitClient.isConfigured(),
+			staleTime: 30_000,
+		})),
+		combine: (results) => {
+			const byHash = new Map<string, TorrentTracker[]>();
+			results.forEach((result, index) => {
+				if (result.data) byHash.set(hashes[index], result.data);
+			});
+			return {
+				byHash,
+				loaded: byHash.size,
+				failed: results.filter((result) => result.isError).length,
+			};
+		},
+	});
+}
+
+/** Reloads the trackers of these torrents, then returns them by hash. */
+export async function refreshTorrentsTrackers(
+	queryClient: QueryClient,
+	hashes: string[],
+): Promise<Map<string, TorrentTracker[]>> {
+	const lists = await Promise.all(
+		hashes.map((hash) =>
+			queryClient.fetchQuery({ ...trackersQuery(hash), staleTime: 0 }),
+		),
+	);
+	return new Map(hashes.map((hash, index) => [hash, lists[index]]));
 }
 
 export function useTorrentPeers(hash: string, isEnabled = true) {
