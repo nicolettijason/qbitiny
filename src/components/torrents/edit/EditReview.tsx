@@ -19,6 +19,7 @@ import {
 	type EditOperation,
 	type OperationResult,
 } from "./editPlan";
+import type { TorrentTrackerPlan } from "./trackers";
 
 const LABELS: Record<EditOperation["kind"], TranslationKey> = {
 	name: "common.name",
@@ -34,6 +35,7 @@ const LABELS: Record<EditOperation["kind"], TranslationKey> = {
 	firstLastPiece: "edit.firstLastPiece",
 	superSeeding: "edit.superSeeding",
 	trackers: "edit.trackers",
+	bulkTrackers: "edit.trackers",
 };
 
 const SHARE_LABELS = {
@@ -95,17 +97,77 @@ function formatValue(
 					}),
 				)
 				.join(", ");
-		case "trackers": {
-			const { edited, added, removed } = operation.value;
-			return [
-				edited.length > 0 && tp("edit.trackersEdited", edited.length),
-				added.length > 0 && tp("edit.trackersAdded", added.length),
-				removed.length > 0 && tp("edit.trackersRemoved", removed.length),
-			]
-				.filter(Boolean)
-				.join(", ");
-		}
+		case "trackers":
+			return trackerCounts(operation.value, tp);
+		case "bulkTrackers":
+			return trackerCounts(
+				{
+					edited: operation.value.flatMap((item) => item.edited),
+					added: operation.value.flatMap((item) => item.added),
+					removed: operation.value.flatMap((item) => item.removed),
+				},
+				tp,
+			);
 	}
+}
+
+function trackerCounts(
+	{ edited, added, removed }: { edited: unknown[]; added: unknown[]; removed: unknown[] },
+	tp: TPluralFunction,
+) {
+	return [
+		edited.length > 0 && tp("edit.trackersEdited", edited.length),
+		added.length > 0 && tp("edit.trackersAdded", added.length),
+		removed.length > 0 && tp("edit.trackersRemoved", removed.length),
+	]
+		.filter(Boolean)
+		.join(", ");
+}
+
+/** Every URL change, torrent by torrent, with the replacements left out. */
+function BulkTrackerDetails({ plans }: { plans: TorrentTrackerPlan[] }) {
+	const { t } = useTranslation();
+	return (
+		<details className="text-xs">
+			<summary className="cursor-pointer text-muted-foreground">
+				{t("edit.showUrlChanges")}
+			</summary>
+			<ul className="mt-1 grid gap-2 pl-4">
+				{plans.map(({ torrent, edited, removed, added, skipped }) => (
+					<li key={torrent.hash} className="grid gap-0.5">
+						<span className="truncate font-medium" title={torrent.name}>
+							{torrent.name}
+						</span>
+						<ul className="grid gap-0.5 break-all font-mono text-[11px]">
+							{removed.map((url) => (
+								<li key={`-${url}`} className="text-muted-foreground line-through">
+									{url}
+								</li>
+							))}
+							{edited.map(({ from, to }) => (
+								<li key={`${from}>${to}`}>
+									<span className="text-muted-foreground">{from}</span> → {to}
+								</li>
+							))}
+							{added.map((url) => (
+								<li key={`+${url}`}>+ {url}</li>
+							))}
+							{skipped.map(({ from, to, reason }) => (
+								<li key={`!${from}`} className="text-muted-foreground">
+									{t(
+										reason === "exists"
+											? "edit.skippedExists"
+											: "edit.skippedInvalid",
+										{ from, to },
+									)}
+								</li>
+							))}
+						</ul>
+					</li>
+				))}
+			</ul>
+		</details>
+	);
 }
 
 /** Value before the change, when it means something for the operation. */
@@ -195,10 +257,15 @@ export function EditReview({
 						{operation.warnings.map((warning) => (
 							<p key={warning.kind} className="flex items-start gap-1.5 text-xs">
 								<TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" />
-								{tp("edit.warningMovesFiles", warning.count)}
+								{warning.kind === "movesFiles"
+									? tp("edit.warningMovesFiles", warning.count)
+									: tp("edit.warningSkippedUrls", warning.count)}
 							</p>
 						))}
-						{showTorrents && (
+						{operation.kind === "bulkTrackers" ? (
+							<BulkTrackerDetails plans={operation.value} />
+						) : (
+							showTorrents && (
 							<details className="text-xs">
 								<summary className="cursor-pointer text-muted-foreground">
 									{t("edit.showTorrents")}
@@ -211,6 +278,7 @@ export function EditReview({
 									))}
 								</ul>
 							</details>
+							)
 						)}
 					</li>
 				))}
@@ -229,7 +297,7 @@ export function EditResults({ results }: { results: OperationResult[] }) {
 	const { t } = useTranslation();
 	return (
 		<ul className="divide-y rounded-md border text-sm">
-			{results.map(({ operation, error }, index) => (
+			{results.map(({ operation, error, failures }, index) => (
 				<li key={index} className="flex gap-2 p-3">
 					{error ? (
 						<XCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
@@ -238,8 +306,21 @@ export function EditResults({ results }: { results: OperationResult[] }) {
 					)}
 					<div className="grid min-w-0 flex-1 gap-1">
 						<OperationLine operation={operation} />
-						{error && (
-							<p className="text-xs text-destructive">{describeError(error, t)}</p>
+						{failures ? (
+							<ul className="grid gap-1 text-xs">
+								{failures.map((failure, failureIndex) => (
+									<li key={failureIndex} className="break-all text-destructive">
+										{t("edit.labelValue", {
+											label: failure.name,
+											value: describeError(failure.message, t),
+										})}
+									</li>
+								))}
+							</ul>
+						) : (
+							error && (
+								<p className="text-xs text-destructive">{describeError(error, t)}</p>
+							)
 						)}
 					</div>
 				</li>

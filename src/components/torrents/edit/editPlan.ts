@@ -1,6 +1,13 @@
 import { parseTags } from "@/helpers";
 import { qbitClient } from "@/lib/api";
-import type { ShareLimits, Torrent } from "@/types";
+import type { ShareLimits, Torrent, TorrentTracker } from "@/types";
+
+import {
+	hasTrackerChanges,
+	planTorrentTrackers,
+	type BulkTrackerChanges,
+	type TorrentTrackerPlan,
+} from "./trackers";
 
 /** Changes to a torrent's trackers (one torrent only). */
 export interface TrackerChanges {
@@ -35,6 +42,8 @@ export interface EditChanges {
 	superSeeding?: boolean;
 	/** One torrent only. */
 	trackers?: TrackerChanges;
+	/** Several torrents: needs the trackers of each one (see buildEditPlan). */
+	bulkTrackers?: BulkTrackerChanges;
 }
 
 export type ShareLimitField =
@@ -48,9 +57,12 @@ export const SHARE_LIMIT_FIELDS: ShareLimitField[] = [
 	"inactiveSeedingTimeLimit",
 ];
 
-/** Side effect to confirm: files moved on disk for `count` torrents. */
+/**
+ * To confirm: files moved on disk for `count` torrents, or `count`
+ * tracker replacements left out (URL already there or not valid).
+ */
 export interface EditWarning {
-	kind: "movesFiles";
+	kind: "movesFiles" | "skippedUrls";
 	count: number;
 }
 
@@ -67,7 +79,8 @@ export type EditOperation =
 	| Op<"sequential", boolean>
 	| Op<"firstLastPiece", boolean>
 	| Op<"superSeeding", boolean>
-	| Op<"trackers", TrackerChanges>;
+	| Op<"trackers", TrackerChanges>
+	| Op<"bulkTrackers", TorrentTrackerPlan[]>;
 
 interface Op<K extends string, V> {
 	kind: K;
@@ -121,6 +134,8 @@ const hashesOf = (torrents: Torrent[]) => torrents.map((torrent) => torrent.hash
 export function buildEditPlan(
 	targets: Torrent[],
 	changes: EditChanges,
+	/** Trackers of every target, needed for bulkTrackers. */
+	trackersByHash?: Map<string, TorrentTracker[]>,
 ): EditOperation[] {
 	const plan: EditOperation[] = [];
 
@@ -320,12 +335,64 @@ export function buildEditPlan(
 		);
 	}
 
+	if (changes.bulkTrackers && trackersByHash) {
+		const bulk = changes.bulkTrackers;
+		const plans = targets.map((torrent) =>
+			planTorrentTrackers(torrent, trackersByHash.get(torrent.hash) ?? [], bulk),
+		);
+		const changing = plans.filter(hasTrackerChanges);
+		const changingHashes = new Set(changing.map((item) => item.torrent.hash));
+		const skipped = plans.reduce((sum, item) => sum + item.skipped.length, 0);
+		add(
+			"bulkTrackers",
+			changing,
+			(torrent) => changingHashes.has(torrent.hash),
+			async () => {
+				// One torrent after the other; a failure does not stop the others.
+				const failures: TorrentFailure[] = [];
+				for (const { torrent, edited, removed, added } of changing) {
+					try {
+						if (removed.length > 0)
+							await qbitClient.removeTrackers(torrent.hash, removed);
+						for (const { from, to } of edited)
+							await qbitClient.editTracker(torrent.hash, from, to);
+						if (added.length > 0) await qbitClient.addTrackers(torrent.hash, added);
+					} catch (error) {
+						failures.push({
+							name: torrent.name,
+							message: error instanceof Error ? error.message : String(error),
+						});
+					}
+				}
+				if (failures.length > 0) throw new PartialFailure(failures);
+			},
+			() => (skipped > 0 ? [{ kind: "skippedUrls", count: skipped }] : []),
+		);
+	}
+
 	return plan;
+}
+
+export interface TorrentFailure {
+	name: string;
+	message: string;
+}
+
+/** An operation done torrent by torrent, where some of them failed. */
+export class PartialFailure extends Error {
+	failures: TorrentFailure[];
+
+	constructor(failures: TorrentFailure[]) {
+		super("Some torrents failed");
+		this.failures = failures;
+	}
 }
 
 export interface OperationResult {
 	operation: EditOperation;
 	error?: string;
+	/** For an operation done torrent by torrent: the ones that failed. */
+	failures?: TorrentFailure[];
 }
 
 /** Runs the plan in order; a failed request does not stop the next ones. */
@@ -341,6 +408,7 @@ export async function runEditPlan(
 			results.push({
 				operation,
 				error: error instanceof Error ? error.message : String(error),
+				failures: error instanceof PartialFailure ? error.failures : undefined,
 			});
 		}
 	}

@@ -10,6 +10,16 @@ import {
 	type EditChanges,
 	type TrackerChanges,
 } from "./editPlan";
+import { isBulkTrackerChangesEmpty, isValidTrackerUrl } from "./trackers";
+
+/** Tracker changes for several torrents, as typed. */
+export interface BulkTrackerForm {
+	find: string;
+	replace: string;
+	/** URLs to add, one per line. */
+	add: string;
+	remove: string;
+}
 
 /**
  * Raw values of the edit form, as typed. A missing key = untouched field.
@@ -33,7 +43,10 @@ export interface EditForm {
 	firstLastPiece?: boolean;
 	superSeeding?: boolean;
 	tags?: Record<string, boolean>;
+	/** One torrent. */
 	trackers?: TrackerChanges;
+	/** Several torrents. */
+	bulkTrackers?: BulkTrackerForm;
 }
 
 export type TextField =
@@ -93,16 +106,6 @@ export const commonText = (targets: Torrent[], field: TextField) =>
 
 export const commonBoolean = (targets: Torrent[], field: BooleanField) =>
 	common(targets, BOOLEAN_READERS[field]);
-
-const TRACKER_PROTOCOLS = ["http:", "https:", "udp:", "ws:", "wss:"];
-
-export function isValidTrackerUrl(url: string): boolean {
-	try {
-		return TRACKER_PROTOCOLS.includes(new URL(url).protocol);
-	} catch {
-		return false;
-	}
-}
 
 export type FormErrors = Partial<Record<keyof EditForm, TranslationKey>>;
 
@@ -186,6 +189,20 @@ export function toChanges(form: EditForm): {
 		if (urls.some((url) => !isValidTrackerUrl(url)))
 			errors.trackers = "edit.errorTrackerUrl";
 		else changes.trackers = form.trackers;
+	}
+
+	if (form.bulkTrackers) {
+		const find = form.bulkTrackers.find.trim();
+		const replace = form.bulkTrackers.replace.trim();
+		const remove = form.bulkTrackers.remove.trim();
+		const add = [...new Set(form.bulkTrackers.add.split(/\s+/).filter(Boolean))];
+		if (replace && !find) errors.bulkTrackers = "edit.errorFindRequired";
+		else if (add.some((url) => !isValidTrackerUrl(url)))
+			errors.bulkTrackers = "edit.errorTrackerUrl";
+		else {
+			const bulk = { find, replace, add, remove };
+			if (!isBulkTrackerChangesEmpty(bulk)) changes.bulkTrackers = bulk;
+		}
 	}
 
 	return { changes, errors };
