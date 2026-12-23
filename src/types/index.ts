@@ -48,6 +48,8 @@ export interface Torrent {
 	seeding_time: number;
 	seeding_time_limit: number;
 	seen_complete: number;
+	/** Sequential download. */
+	seq_dl: boolean;
 	size: number;
 	state: TorrentState;
 	state_enum: string;

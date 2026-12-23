@@ -72,6 +72,10 @@ components/
   torrents/TorrentDetailDialog.tsx (~1000 l.) stats, arbre de fichiers + priorités, trackers, peers (drapeaux).
                                    Lazy-loadé à la 1re ouverture (puis reste monté) ; c'est lui qui importe
                                    le CSS flag-icons (~210 kB), donc hors du bundle initial
+  torrents/TorrentActionItems.tsx  actions d'un ou plusieurs torrents, partagées par le menu ⋮ et le clic droit
+  torrents/TorrentEditItems.tsx    modifs rapides : catégorie, étiquettes, gestion auto, séquentiel. En sous-menus
+                                   dans le ⋮ / clic droit, à plat (`flat`) dans « Edit » de la barre de sélection.
+                                   Logique dans useTorrentEditActions.tsx (dialogs dans TorrentEditDialogs.tsx)
   torrents/AddTorrentForm.tsx      formulaire d'ajout : liens (un par ligne) + fichiers .torrent multiples en une
                                    requête (`addTorrents`), catégorie (datalist de /torrents/categories),
                                    chemin, démarrer / gestion auto (défauts = préférences serveur)
@@ -114,6 +118,7 @@ Alias d'import : `@/` → `src/`.
 - **Préférences UI vs serveur** : `columns` et les tri/filtres par défaut sont locaux (localStorage) ; le reste de `Preferences` vient de `/api/v2/app/preferences`. `useSettingsPreferences.handleSave(section)` n'envoie que les champs de la section (`general`, `queueing`, `speed`, `connection`).
 - **Limites de vitesse** : l'API est en octets/s, l'UI en KiB/s → conversion ×/÷ 1024 au chargement et à la sauvegarde.
 - **États de torrent** : qBittorrent ≥ 5 utilise `stoppedDL/stoppedUP` (start/stop) ; les anciens `pausedDL/pausedUP` sont aussi gérés. Les endpoints utilisés sont `torrents/stop` et `torrents/start` (API v5) même si les méthodes s'appellent `pauseTorrents`/`resumeTorrents`.
+- **Modifier des torrents** : n'envoyer que les torrents qui n'ont pas déjà la valeur choisie (`useTorrentEditActions`). `toggleSequentialDownload` est une **bascule** (l'envoyer à un torrent déjà dans l'état voulu l'inverse). Changer la catégorie d'un torrent en gestion auto, ou activer la gestion auto, **déplace les fichiers** → confirmation. Une case à cocher de menu à l'état `"indeterminate"` affiche « – » (valeur différente selon les torrents) : `dropdown-menu.tsx` et `context-menu.tsx` ont été retouchés pour ça.
 - **Polling React Query** : torrents/trackers/peers/logs 5 s, transfer info 3 s (en arrière-plan seulement si le titre d'onglet dynamique est activé). `staleTime` 5 s, `retry` 1.
 - **Liste des torrents** : `useTorrents()` interroge `/sync/maindata?rid=N` et fusionne les diffs dans une `Map` au niveau module (`full_update` → reset, `torrents_removed` → suppression ; le hash n'est pas dans l'objet torrent, c'est la clé). Les synchros sont sérialisées (une mutation qui invalide `["torrents"]` ne part pas en parallèle du polling). En cas d'erreur, `rid` revient à 0 ; un `rid` inconnu du serveur renvoie de toute façon une mise à jour complète.
 - **Logs** : `/log/main` renvoie le niveau en **entier** (`LogType` : 1 Normal, 2 Info, 4 Warning, 8 Critical), du plus ancien au plus récent.

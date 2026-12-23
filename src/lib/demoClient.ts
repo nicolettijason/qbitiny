@@ -12,6 +12,7 @@ import type {
 	TorrentCategory,
 } from "@/types";
 import { LogType } from "@/types";
+import { parseTags } from "@/helpers";
 
 class DemoQBittorrentClient {
 	private isLoggedIn = false;
@@ -93,15 +94,36 @@ class DemoQBittorrentClient {
 		};
 	}
 
-	// Always answers with a full update: the demo data never changes.
+	// Always answers with a full update. Edits made in the UI (category,
+	// tags…) are kept in memory until the page is reloaded.
 	async getMainData(_rid: number): Promise<MainData> {
 		return {
 			rid: _rid + 1,
 			full_update: true,
 			torrents: Object.fromEntries(
-				this.demoTorrents().map((torrent) => [torrent.hash, torrent]),
+				this.currentTorrents().map((torrent) => [torrent.hash, torrent]),
 			),
 		};
+	}
+
+	private edits = new Map<string, Partial<Torrent>>();
+
+	private currentTorrents(): Torrent[] {
+		return this.demoTorrents().map((torrent) => ({
+			...torrent,
+			...this.edits.get(torrent.hash),
+		}));
+	}
+
+	private editTorrents(
+		hashes: string[],
+		change: (torrent: Torrent) => Partial<Torrent>,
+	) {
+		for (const torrent of this.currentTorrents()) {
+			if (!hashes.includes(torrent.hash)) continue;
+			const previous = this.edits.get(torrent.hash);
+			this.edits.set(torrent.hash, { ...previous, ...change(torrent) });
+		}
 	}
 
 	private demoTorrents(): Torrent[] {
@@ -143,6 +165,7 @@ class DemoQBittorrentClient {
 				seeding_time: 86400,
 				seeding_time_limit: -1,
 				seen_complete: 1,
+				seq_dl: false,
 				size: 5500000000,
 				state: "uploading",
 				state_enum: "uploading",
@@ -197,6 +220,7 @@ class DemoQBittorrentClient {
 				seeding_time: 518400,
 				seeding_time_limit: -1,
 				seen_complete: 1,
+				seq_dl: false,
 				size: 350_000_000,
 				state: "pausedUP",
 				state_enum: "pausedUP",
@@ -251,6 +275,7 @@ class DemoQBittorrentClient {
 				seeding_time: 0,
 				seeding_time_limit: -1,
 				seen_complete: 0,
+				seq_dl: false,
 				size: 1_000_000_000,
 				state: "downloading",
 				state_enum: "downloading",
@@ -305,6 +330,7 @@ class DemoQBittorrentClient {
 				seeding_time: 345600,
 				seeding_time_limit: 604800,
 				seen_complete: 1,
+				seq_dl: false,
 				size: 850_000_000,
 				state: "stalledUP",
 				state_enum: "stalledUP",
@@ -456,12 +482,51 @@ class DemoQBittorrentClient {
 		_options: AddTorrentOptions = {},
 	): Promise<void> {}
 
+	private categories: Record<string, TorrentCategory> = {
+		Movies: { name: "Movies", savePath: "/downloads/movies" },
+		Music: { name: "Music", savePath: "/downloads/music" },
+		Software: { name: "Software", savePath: "" },
+	};
+
 	async getCategories(): Promise<Record<string, TorrentCategory>> {
-		return {
-			Movies: { name: "Movies", savePath: "/downloads/movies" },
-			Music: { name: "Music", savePath: "/downloads/music" },
-			Software: { name: "Software", savePath: "" },
-		};
+		return { ...this.categories };
+	}
+
+	private tags = new Set(["linux", "paused", "favorite"]);
+
+	async getTags(): Promise<string[]> {
+		return [...this.tags].sort();
+	}
+
+	async createCategory(name: string): Promise<void> {
+		this.categories[name] ??= { name, savePath: "" };
+	}
+
+	async setCategory(hashes: string[], category: string): Promise<void> {
+		this.editTorrents(hashes, () => ({ category }));
+	}
+
+	async addTags(hashes: string[], tags: string[]): Promise<void> {
+		tags.forEach((tag) => this.tags.add(tag));
+		this.editTorrents(hashes, (torrent) => ({
+			tags: [...new Set([...parseTags(torrent.tags), ...tags])].join(", "),
+		}));
+	}
+
+	async removeTags(hashes: string[], tags: string[]): Promise<void> {
+		this.editTorrents(hashes, (torrent) => ({
+			tags: parseTags(torrent.tags)
+				.filter((tag) => !tags.includes(tag))
+				.join(", "),
+		}));
+	}
+
+	async setAutoManagement(hashes: string[], enable: boolean): Promise<void> {
+		this.editTorrents(hashes, () => ({ auto_tmm: enable }));
+	}
+
+	async toggleSequentialDownload(hashes: string[]): Promise<void> {
+		this.editTorrents(hashes, (torrent) => ({ seq_dl: !torrent.seq_dl }));
 	}
 
 	// eslint-disable-next-line @typescript-eslint/no-unused-vars

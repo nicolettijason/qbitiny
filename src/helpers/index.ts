@@ -80,6 +80,14 @@ export function formatDate(timestampSeconds: number): string {
 	return `${jour}/${mois}/${annee} ${heures}:${minutes}:${secondes}`;
 }
 
+/** Tags of a torrent: qBittorrent sends them as one comma-separated string. */
+export function parseTags(tags: string): string[] {
+	return tags
+		.split(",")
+		.map((tag) => tag.trim())
+		.filter(Boolean);
+}
+
 export function isForcedState(state: string): boolean {
 	return state.startsWith("forced");
 }
