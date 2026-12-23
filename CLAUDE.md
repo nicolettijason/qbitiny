@@ -76,6 +76,11 @@ components/
   torrents/TorrentEditItems.tsx    modifs rapides : catégorie, étiquettes, gestion auto, séquentiel. En sous-menus
                                    dans le ⋮ / clic droit, à plat (`flat`) dans « Edit » de la barre de sélection.
                                    Logique dans useTorrentEditActions.tsx (dialogs dans TorrentEditDialogs.tsx)
+  torrents/edit/                   dialog « Edit… » (touche E, lazy-loadé), un ou plusieurs torrents :
+                                   editPlan.ts = moteur pur (EditChanges → liste d'opérations, runEditPlan) ;
+                                   editForm.ts = valeurs brutes du formulaire → EditChanges + erreurs ;
+                                   EditTorrentsDialog (formulaire → récap → résultats), EditFields, EditReview,
+                                   TrackerEditor (URL d'annonce, un seul torrent)
   torrents/AddTorrentForm.tsx      formulaire d'ajout : liens (un par ligne) + fichiers .torrent multiples en une
                                    requête (`addTorrents`), catégorie (datalist de /torrents/categories),
                                    chemin, démarrer / gestion auto (défauts = préférences serveur)
@@ -119,6 +124,7 @@ Alias d'import : `@/` → `src/`.
 - **Limites de vitesse** : l'API est en octets/s, l'UI en KiB/s → conversion ×/÷ 1024 au chargement et à la sauvegarde.
 - **États de torrent** : qBittorrent ≥ 5 utilise `stoppedDL/stoppedUP` (start/stop) ; les anciens `pausedDL/pausedUP` sont aussi gérés. Les endpoints utilisés sont `torrents/stop` et `torrents/start` (API v5) même si les méthodes s'appellent `pauseTorrents`/`resumeTorrents`.
 - **Modifier des torrents** : n'envoyer que les torrents qui n'ont pas déjà la valeur choisie (`useTorrentEditActions`). `toggleSequentialDownload` est une **bascule** (l'envoyer à un torrent déjà dans l'état voulu l'inverse). Changer la catégorie d'un torrent en gestion auto, ou activer la gestion auto, **déplace les fichiers** → confirmation. Une case à cocher de menu à l'état `"indeterminate"` affiche « – » (valeur différente selon les torrents) : `dropdown-menu.tsx` et `context-menu.tsx` ont été retouchés pour ça.
+- **Dialog « Edit… »** : une clé absente de `EditForm` / `EditChanges` = champ non touché, jamais envoyé. Le récap (`EditReview`) affiche le plan de `buildEditPlan` et « Apply » l'exécute (recalculé sur les valeurs à jour) : ce qui est montré est ce qui est envoyé. Récap obligatoire si plusieurs torrents ou si des fichiers vont être déplacés. `setShareLimits` exige les 3 limites → torrents regroupés par limites résultantes. `editTracker` envoie `url` (qBittorrent ≥ 5) **et** `origUrl` (< 5). L'emplacement n'est modifiable que gestion auto désactivée (`setLocation` la coupe de toute façon). Gestion auto désactivée **avant** le changement de catégorie, pour ne pas déplacer les fichiers.
 - **Polling React Query** : torrents/trackers/peers/logs 5 s, transfer info 3 s (en arrière-plan seulement si le titre d'onglet dynamique est activé). `staleTime` 5 s, `retry` 1.
 - **Liste des torrents** : `useTorrents()` interroge `/sync/maindata?rid=N` et fusionne les diffs dans une `Map` au niveau module (`full_update` → reset, `torrents_removed` → suppression ; le hash n'est pas dans l'objet torrent, c'est la clé). Les synchros sont sérialisées (une mutation qui invalide `["torrents"]` ne part pas en parallèle du polling). En cas d'erreur, `rid` revient à 0 ; un `rid` inconnu du serveur renvoie de toute façon une mise à jour complète.
 - **Logs** : `/log/main` renvoie le niveau en **entier** (`LogType` : 1 Normal, 2 Info, 4 Warning, 8 Critical), du plus ancien au plus récent.

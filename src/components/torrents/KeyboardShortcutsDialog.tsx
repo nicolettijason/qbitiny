@@ -15,6 +15,7 @@ const SHORTCUTS: [keys: TranslationKey[], label: TranslationKey][] = [
 	[["shortcuts.keyEscape"], "shortcuts.clearSelection"],
 	[["shortcuts.keyEnter"], "shortcuts.openDetails"],
 	[["shortcuts.keySpace"], "shortcuts.pauseResume"],
+	[["shortcuts.keyE"], "shortcuts.edit"],
 	[["shortcuts.keyDelete"], "shortcuts.delete"],
 	[["shortcuts.keyShiftDelete"], "shortcuts.deleteWithFiles"],
 	[["shortcuts.keyQuestion"], "shortcuts.showHelp"],

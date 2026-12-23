@@ -24,6 +24,7 @@ import {
 	Pause,
 	Pencil,
 	Play,
+	SlidersHorizontal,
 	Rewind,
 	Save,
 	Search,
@@ -158,6 +159,11 @@ const TorrentDetailDialog = lazy(() =>
 		default: m.TorrentDetailDialog,
 	})),
 );
+const EditTorrentsDialog = lazy(() =>
+	import("./edit/EditTorrentsDialog").then((m) => ({
+		default: m.EditTorrentsDialog,
+	})),
+);
 
 function SortButton({
 	field,
@@ -274,6 +280,10 @@ export function TorrentsView() {
 		null,
 	);
 	if (detailTorrent && !detailDialogLoaded) setDetailDialogLoaded(true);
+	// Edit dialog: also lazy-loaded on first open.
+	const [editHashes, setEditHashes] = useState<string[] | null>(null);
+	const [editDialogLoaded, setEditDialogLoaded] = useState(false);
+	if (editHashes && !editDialogLoaded) setEditDialogLoaded(true);
 	const {
 		sizeUnit,
 		tableViewSettings,
@@ -378,6 +388,7 @@ export function TorrentsView() {
 		onResume: resumeTorrents,
 		onForceStart: setForceStart,
 		onDelete: requestDelete,
+		onEdit: setEditHashes,
 	};
 
 	// Keyboard shortcuts of the list (see KeyboardShortcutsDialog). Only while
@@ -403,6 +414,8 @@ export function TorrentsView() {
 			else resumeTorrents(hashes);
 		} else if (e.key === "Delete" && hashes.length > 0)
 			requestDelete(hashes, e.shiftKey);
+		else if (e.key.toLowerCase() === "e" && !e.shiftKey && hashes.length > 0)
+			setEditHashes(hashes);
 		else handled = false;
 		if (handled) e.preventDefault();
 	});
@@ -862,6 +875,13 @@ export function TorrentsView() {
 								handlers={editHandlers}
 								flat
 							/>
+							<DropdownMenuSeparator />
+							<DropdownMenuItem
+								onSelect={() => setEditHashes(Array.from(selected))}
+							>
+								<SlidersHorizontal />
+								{t("edit.allOptions")}
+							</DropdownMenuItem>
 						</DropdownMenuContent>
 					</DropdownMenu>
 					<Button
@@ -1364,6 +1384,15 @@ export function TorrentsView() {
 				onConfirm={confirmDelete}
 			/>
 			{editDialogs}
+			{editDialogLoaded && (
+				<Suspense fallback={null}>
+					<EditTorrentsDialog
+						hashes={editHashes}
+						torrents={torrents}
+						onClose={() => setEditHashes(null)}
+					/>
+				</Suspense>
+			)}
 		</div>
 	);
 }
