@@ -22,6 +22,7 @@ import {
 	MoreVertical,
 	Plus,
 	Pause,
+	Pencil,
 	Play,
 	Rewind,
 	Save,
@@ -42,6 +43,9 @@ import {
 	DropdownMenuLabel,
 	DropdownMenuSeparator,
 	DropdownMenuShortcut,
+	DropdownMenuSub,
+	DropdownMenuSubContent,
+	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -92,11 +96,15 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import {
 	ContextMenu,
+	ContextMenuCheckboxItem,
 	ContextMenuContent,
 	ContextMenuItem,
 	ContextMenuLabel,
 	ContextMenuSeparator,
 	ContextMenuShortcut,
+	ContextMenuSub,
+	ContextMenuSubContent,
+	ContextMenuSubTrigger,
 	ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { cn } from "@/lib/utils";
@@ -110,17 +118,29 @@ import {
 	type MenuParts,
 	type TorrentActionHandlers,
 } from "./TorrentActionItems";
+import { TorrentEditItems } from "./TorrentEditItems";
+import { useTorrentEditActions } from "./useTorrentEditActions";
 
 const dropdownParts: MenuParts = {
 	Item: DropdownMenuItem,
+	CheckboxItem: DropdownMenuCheckboxItem,
 	Separator: DropdownMenuSeparator,
 	Shortcut: DropdownMenuShortcut,
+	Sub: DropdownMenuSub,
+	SubTrigger: DropdownMenuSubTrigger,
+	SubContent: DropdownMenuSubContent,
+	Label: DropdownMenuLabel,
 };
 
 const contextParts: MenuParts = {
 	Item: ContextMenuItem,
+	CheckboxItem: ContextMenuCheckboxItem,
 	Separator: ContextMenuSeparator,
 	Shortcut: ContextMenuShortcut,
+	Sub: ContextMenuSub,
+	SubTrigger: ContextMenuSubTrigger,
+	SubContent: ContextMenuSubContent,
+	Label: ContextMenuLabel,
 };
 
 /** Clicks on controls inside a row must not change the row selection. */
@@ -209,6 +229,8 @@ export function TorrentsView() {
 	const resumeMutation = useResumeTorrents();
 	const forceStartMutation = useSetForceStart();
 	const deleteMutation = useDeleteTorrents();
+	const { handlers: editHandlers, dialogs: editDialogs } =
+		useTorrentEditActions();
 
 	// Every action confirms what happened, with the same verb as its button.
 	const feedback = (key: PluralKey, count: number) => ({
@@ -349,6 +371,7 @@ export function TorrentsView() {
 	};
 
 	const actionHandlers: TorrentActionHandlers = {
+		...editHandlers,
 		onDetails: setDetailHash,
 		onCopyMagnet: handleCopyMagnet,
 		onPause: pauseTorrents,
@@ -820,6 +843,27 @@ export function TorrentsView() {
 						<Pause className="h-4 w-4" />
 						<span className="hidden sm:inline">{t("common.pause")}</span>
 					</Button>
+					<DropdownMenu>
+						<DropdownMenuTrigger asChild>
+							<Button
+								variant="ghost"
+								size="sm"
+								title={t("edit.menu")}
+								aria-label={t("edit.menu")}
+							>
+								<Pencil className="h-4 w-4" />
+								<span className="hidden sm:inline">{t("edit.menu")}</span>
+							</Button>
+						</DropdownMenuTrigger>
+						<DropdownMenuContent side="top" className="min-w-56">
+							<TorrentEditItems
+								targets={selectedTorrents}
+								parts={dropdownParts}
+								handlers={editHandlers}
+								flat
+							/>
+						</DropdownMenuContent>
+					</DropdownMenu>
 					<Button
 						variant="ghost"
 						size="sm"
@@ -1319,6 +1363,7 @@ export function TorrentsView() {
 				onCancel={() => setDeleteRequest(null)}
 				onConfirm={confirmDelete}
 			/>
+			{editDialogs}
 		</div>
 	);
 }

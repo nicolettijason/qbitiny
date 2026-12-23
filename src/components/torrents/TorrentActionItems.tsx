@@ -13,18 +13,24 @@ import { isForcedState, isStoppedState } from "@/helpers";
 import type { Torrent } from "@/types";
 import { useTranslation } from "@/i18n";
 
+import {
+	TorrentEditItems,
+	type EditMenuParts,
+	type TorrentEditHandlers,
+} from "./TorrentEditItems";
+
 /** Item/separator/shortcut parts of a menu: dropdown or context menu. */
-export interface MenuParts {
+export interface MenuParts extends EditMenuParts {
 	Item: ComponentType<{
 		onSelect?: (event: Event) => void;
 		variant?: "default" | "destructive";
+		disabled?: boolean;
 		children?: ReactNode;
 	}>;
-	Separator: ComponentType;
 	Shortcut: ComponentType<{ children?: ReactNode }>;
 }
 
-export interface TorrentActionHandlers {
+export interface TorrentActionHandlers extends TorrentEditHandlers {
 	onDetails: (hash: string) => void;
 	onCopyMagnet: (torrent: Torrent) => void;
 	onPause: (hashes: string[]) => void;
@@ -39,7 +45,7 @@ export interface TorrentActionHandlers {
  */
 export function TorrentActionItems({
 	targets,
-	parts: { Item, Separator, Shortcut },
+	parts,
 	handlers,
 }: {
 	targets: Torrent[];
@@ -47,6 +53,7 @@ export function TorrentActionItems({
 	handlers: TorrentActionHandlers;
 }) {
 	const { t } = useTranslation();
+	const { Item, Separator, Shortcut } = parts;
 	if (targets.length === 0) return null;
 	const single = targets.length === 1 ? targets[0] : null;
 	const hashes = targets.map((torrent) => torrent.hash);
@@ -90,6 +97,8 @@ export function TorrentActionItems({
 				{allForced ? <Rewind /> : <FastForward />}
 				{allForced ? t("common.disableForceStart") : t("common.forceStart")}
 			</Item>
+			<Separator />
+			<TorrentEditItems targets={targets} parts={parts} handlers={handlers} />
 			<Separator />
 			<Item onSelect={() => handlers.onDelete(hashes, false)}>
 				<Trash2 />

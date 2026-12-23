@@ -246,6 +246,91 @@ export function useSetForceStart() {
 	});
 }
 
+export function useTags() {
+	return useQuery({
+		queryKey: ["tags"],
+		queryFn: () => qbitClient.getTags(),
+		enabled: !!qbitClient.isConfigured(),
+		staleTime: 60_000,
+	});
+}
+
+/** `create`: the category does not exist yet, create it first. */
+export function useSetCategory() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: async ({
+			hashes,
+			category,
+			create = false,
+		}: {
+			hashes: string[];
+			category: string;
+			create?: boolean;
+		}) => {
+			if (create) await qbitClient.createCategory(category);
+			await qbitClient.setCategory(hashes, category);
+		},
+		// Also on error: the category may have been created before setCategory
+		// failed.
+		onSettled: () => {
+			queryClient.invalidateQueries({ queryKey: ["torrents"] });
+			queryClient.invalidateQueries({ queryKey: ["categories"] });
+		},
+	});
+}
+
+export function useEditTags() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: async ({
+			hashes,
+			add = [],
+			remove = [],
+		}: {
+			hashes: string[];
+			add?: string[];
+			remove?: string[];
+		}) => {
+			if (add.length > 0) await qbitClient.addTags(hashes, add);
+			if (remove.length > 0) await qbitClient.removeTags(hashes, remove);
+		},
+		onSettled: () => {
+			queryClient.invalidateQueries({ queryKey: ["torrents"] });
+			queryClient.invalidateQueries({ queryKey: ["tags"] });
+		},
+	});
+}
+
+export function useSetAutoManagement() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: ({ hashes, enable }: { hashes: string[]; enable: boolean }) =>
+			qbitClient.setAutoManagement(hashes, enable),
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: ["torrents"] });
+		},
+	});
+}
+
+/**
+ * Only pass the torrents that must change: each one is flipped. Stays
+ * pending until the list is synced again, so that the next toggle is based
+ * on the new values.
+ */
+export function useToggleSequentialDownload() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: (hashes: string[]) =>
+			qbitClient.toggleSequentialDownload(hashes),
+		onSettled: () => queryClient.invalidateQueries({ queryKey: ["torrents"] }),
+	});
+}
+
 /**
  * Feeds and their articles. A feed that was just added is fetched by
  * qBittorrent in the background: poll quickly until none is loading.

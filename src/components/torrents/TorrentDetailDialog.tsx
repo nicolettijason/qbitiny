@@ -44,6 +44,7 @@ import {
 	getTrackerStatusLabel,
 	isStoppedState,
 	copyToClipboard,
+	parseTags,
 	progressPercent,
 } from "@/helpers";
 import type {
@@ -486,12 +487,7 @@ export function TorrentDetailDialog({
 		/* ignore */
 	}
 
-	const tags = torrent.tags
-		? torrent.tags
-				.split(",")
-				.map((t) => t.trim())
-				.filter(Boolean)
-		: [];
+	const tags = parseTags(torrent.tags ?? "");
 
 	const handleFilePriorityChange = async (id: string, priority: number) => {
 		try {

@@ -355,6 +355,79 @@ class QBittorrentClient {
 		});
 	}
 
+	private async post(endpoint: string, fields: Record<string, string>) {
+		await this.request(endpoint, {
+			method: "POST",
+			body: new URLSearchParams(fields),
+		});
+	}
+
+	/** Every tag known to qBittorrent, used by a torrent or not. */
+	async getTags(): Promise<string[]> {
+		return this.request<string[]>("/api/v2/torrents/tags");
+	}
+
+	/**
+	 * New category saved in qBittorrent's default folder for categories.
+	 * qBittorrent answers 409 when it already exists (or the name is invalid,
+	 * which setCategory reports next): not an error here.
+	 */
+	async createCategory(name: string): Promise<void> {
+		try {
+			await this.post("/api/v2/torrents/createCategory", {
+				category: name,
+				savePath: "",
+			});
+		} catch (error) {
+			if (!(error instanceof Error && error.message.startsWith("Request failed: 409")))
+				throw error;
+		}
+	}
+
+	/**
+	 * An empty category removes it. With automatic management on, qBittorrent
+	 * moves the files to the folder of the new category.
+	 */
+	async setCategory(hashes: string[], category: string): Promise<void> {
+		await this.post("/api/v2/torrents/setCategory", {
+			hashes: hashes.join("|"),
+			category,
+		});
+	}
+
+	/** Tags that do not exist yet are created. */
+	async addTags(hashes: string[], tags: string[]): Promise<void> {
+		await this.post("/api/v2/torrents/addTags", {
+			hashes: hashes.join("|"),
+			tags: tags.join(","),
+		});
+	}
+
+	async removeTags(hashes: string[], tags: string[]): Promise<void> {
+		await this.post("/api/v2/torrents/removeTags", {
+			hashes: hashes.join("|"),
+			tags: tags.join(","),
+		});
+	}
+
+	/** Turning it on moves the files to the folder of their category. */
+	async setAutoManagement(hashes: string[], enable: boolean): Promise<void> {
+		await this.post("/api/v2/torrents/setAutoManagement", {
+			hashes: hashes.join("|"),
+			enable: String(enable),
+		});
+	}
+
+	/**
+	 * Flips sequential download on each torrent: only pass the torrents that
+	 * must change, or those already in the wanted state are flipped back.
+	 */
+	async toggleSequentialDownload(hashes: string[]): Promise<void> {
+		await this.post("/api/v2/torrents/toggleSequentialDownload", {
+			hashes: hashes.join("|"),
+		});
+	}
+
 	/**
 	 * Every feed with its articles. qBittorrent returns a tree of folders and
 	 * feeds keyed by name; it is flattened here, each feed keeping its item
