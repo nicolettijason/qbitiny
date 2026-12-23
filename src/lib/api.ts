@@ -11,6 +11,7 @@ import type {
 	TorrentPeersResponse,
 	Preferences,
 	AddTorrentOptions,
+	ShareLimits,
 	TorrentCategory,
 } from "@/types";
 
@@ -425,6 +426,85 @@ class QBittorrentClient {
 	async toggleSequentialDownload(hashes: string[]): Promise<void> {
 		await this.post("/api/v2/torrents/toggleSequentialDownload", {
 			hashes: hashes.join("|"),
+		});
+	}
+
+	/** Same as toggleSequentialDownload: a flip, not a set. */
+	async toggleFirstLastPiecePrio(hashes: string[]): Promise<void> {
+		await this.post("/api/v2/torrents/toggleFirstLastPiecePrio", {
+			hashes: hashes.join("|"),
+		});
+	}
+
+	async setSuperSeeding(hashes: string[], value: boolean): Promise<void> {
+		await this.post("/api/v2/torrents/setSuperSeeding", {
+			hashes: hashes.join("|"),
+			value: String(value),
+		});
+	}
+
+	async renameTorrent(hash: string, name: string): Promise<void> {
+		await this.post("/api/v2/torrents/rename", { hash, name });
+	}
+
+	/** Moves the files and turns automatic management off. */
+	async setLocation(hashes: string[], location: string): Promise<void> {
+		await this.post("/api/v2/torrents/setLocation", {
+			hashes: hashes.join("|"),
+			location,
+		});
+	}
+
+	/** Bytes per second, 0 = no limit. */
+	async setDownloadLimit(hashes: string[], limit: number): Promise<void> {
+		await this.post("/api/v2/torrents/setDownloadLimit", {
+			hashes: hashes.join("|"),
+			limit: String(limit),
+		});
+	}
+
+	/** Bytes per second, 0 = no limit. */
+	async setUploadLimit(hashes: string[], limit: number): Promise<void> {
+		await this.post("/api/v2/torrents/setUploadLimit", {
+			hashes: hashes.join("|"),
+			limit: String(limit),
+		});
+	}
+
+	/**
+	 * The three limits are always sent together. -2 = global limit, -1 = no
+	 * limit; times in minutes.
+	 */
+	async setShareLimits(hashes: string[], limits: ShareLimits): Promise<void> {
+		await this.post("/api/v2/torrents/setShareLimits", {
+			hashes: hashes.join("|"),
+			ratioLimit: String(limits.ratioLimit),
+			seedingTimeLimit: String(limits.seedingTimeLimit),
+			inactiveSeedingTimeLimit: String(limits.inactiveSeedingTimeLimit),
+		});
+	}
+
+	/** The old URL is "url" since qBittorrent 5, "origUrl" before: both sent. */
+	async editTracker(hash: string, url: string, newUrl: string): Promise<void> {
+		await this.post("/api/v2/torrents/editTracker", {
+			hash,
+			url,
+			origUrl: url,
+			newUrl,
+		});
+	}
+
+	async addTrackers(hash: string, urls: string[]): Promise<void> {
+		await this.post("/api/v2/torrents/addTrackers", {
+			hash,
+			urls: urls.join("\n"),
+		});
+	}
+
+	async removeTrackers(hash: string, urls: string[]): Promise<void> {
+		await this.post("/api/v2/torrents/removeTrackers", {
+			hash,
+			urls: urls.join("|"),
 		});
 	}
 

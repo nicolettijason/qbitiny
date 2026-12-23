@@ -53,6 +53,7 @@ export interface Torrent {
 	size: number;
 	state: TorrentState;
 	state_enum: string;
+	super_seeding: boolean;
 	tags: string;
 	time_active: number;
 	total_downloaded: number;
@@ -72,6 +73,13 @@ export interface Torrent {
 export interface TorrentCategory {
 	name: string;
 	savePath: string;
+}
+
+/** -2 = global limit, -1 = no limit; times in minutes. */
+export interface ShareLimits {
+	ratioLimit: number;
+	seedingTimeLimit: number;
+	inactiveSeedingTimeLimit: number;
 }
 
 /** Options of /torrents/add; undefined = qBittorrent's default. */

@@ -4,6 +4,7 @@ import {
 	FastForward,
 	Magnet,
 	Pause,
+	Pencil,
 	Play,
 	Rewind,
 	Trash2,
@@ -37,6 +38,8 @@ export interface TorrentActionHandlers extends TorrentEditHandlers {
 	onResume: (hashes: string[]) => void;
 	onForceStart: (hashes: string[], forceStart: boolean) => void;
 	onDelete: (hashes: string[], deleteFiles: boolean) => void;
+	/** Opens the edit dialog. */
+	onEdit: (hashes: string[]) => void;
 }
 
 /**
@@ -98,6 +101,11 @@ export function TorrentActionItems({
 				{allForced ? t("common.disableForceStart") : t("common.forceStart")}
 			</Item>
 			<Separator />
+			<Item onSelect={() => handlers.onEdit(hashes)}>
+				<Pencil />
+				{t("edit.editItem")}
+				<Shortcut>{t("shortcuts.keyE")}</Shortcut>
+			</Item>
 			<TorrentEditItems targets={targets} parts={parts} handlers={handlers} />
 			<Separator />
 			<Item onSelect={() => handlers.onDelete(hashes, false)}>

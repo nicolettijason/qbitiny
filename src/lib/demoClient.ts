@@ -9,6 +9,7 @@ import type {
 	TransferInfo,
 	TorrentPeersResponse,
 	AddTorrentOptions,
+	ShareLimits,
 	TorrentCategory,
 } from "@/types";
 import { LogType } from "@/types";
@@ -169,6 +170,7 @@ class DemoQBittorrentClient {
 				size: 5500000000,
 				state: "uploading",
 				state_enum: "uploading",
+				super_seeding: false,
 				tags: "",
 				time_active: 172800,
 				total_downloaded: 5500000000,
@@ -224,6 +226,7 @@ class DemoQBittorrentClient {
 				size: 350_000_000,
 				state: "pausedUP",
 				state_enum: "pausedUP",
+				super_seeding: false,
 				tags: "paused",
 				time_active: 604800,
 				total_downloaded: 350_000_000,
@@ -279,6 +282,7 @@ class DemoQBittorrentClient {
 				size: 1_000_000_000,
 				state: "downloading",
 				state_enum: "downloading",
+				super_seeding: false,
 				tags: "",
 				time_active: 1800,
 				total_downloaded: 200_000_000,
@@ -334,6 +338,7 @@ class DemoQBittorrentClient {
 				size: 850_000_000,
 				state: "stalledUP",
 				state_enum: "stalledUP",
+				super_seeding: false,
 				tags: "",
 				time_active: 432000,
 				total_downloaded: 850_000_000,
@@ -428,9 +433,81 @@ class DemoQBittorrentClient {
 		_priority: number,
 	): Promise<void> {}
 
-	// eslint-disable-next-line @typescript-eslint/no-unused-vars
-	async getTorrentTrackers(_hash: string): Promise<TorrentTracker[]> {
+	private trackers = new Map<string, TorrentTracker[]>();
+
+	async getTorrentTrackers(hash: string): Promise<TorrentTracker[]> {
+		return this.trackers.get(hash) ?? this.defaultTrackers();
+	}
+
+	private editTrackers(
+		hash: string,
+		change: (trackers: TorrentTracker[]) => TorrentTracker[],
+	) {
+		const current = this.trackers.get(hash) ?? this.defaultTrackers();
+		this.trackers.set(hash, change(current));
+	}
+
+	// Refuses like qBittorrent: 409 when the new URL is already there.
+	async editTracker(hash: string, url: string, newUrl: string): Promise<void> {
+		const current = await this.getTorrentTrackers(hash);
+		if (current.some((tracker) => tracker.url === newUrl))
+			throw new Error("Request failed: 409 - New tracker URL already exists");
+		if (!current.some((tracker) => tracker.url === url))
+			throw new Error("Request failed: 409 - Tracker not found");
+		this.editTrackers(hash, (trackers) =>
+			trackers.map((tracker) =>
+				tracker.url === url
+					? { ...tracker, url: newUrl, status: 0 as const, msg: "" }
+					: tracker,
+			),
+		);
+	}
+
+	async addTrackers(hash: string, urls: string[]): Promise<void> {
+		this.editTrackers(hash, (trackers) => {
+			const tier = Math.max(0, ...trackers.map((tracker) => tracker.tier)) + 1;
+			return [
+				...trackers,
+				...urls.map((url) => ({
+					url,
+					status: 0 as const,
+					tier,
+					num_peers: -1,
+					num_seeds: -1,
+					num_leeches: -1,
+					num_downloaded: -1,
+					min_announce: 0,
+					next_announce: 0,
+					updating: false,
+					endpoints: [],
+					msg: "",
+				})),
+			];
+		});
+	}
+
+	async removeTrackers(hash: string, urls: string[]): Promise<void> {
+		this.editTrackers(hash, (trackers) =>
+			trackers.filter((tracker) => !urls.includes(tracker.url)),
+		);
+	}
+
+	private defaultTrackers(): TorrentTracker[] {
 		return [
+			{
+				url: "** [DHT] **",
+				status: 2,
+				tier: -1,
+				num_peers: 12,
+				num_seeds: 0,
+				num_leeches: 0,
+				num_downloaded: 0,
+				min_announce: 0,
+				next_announce: 0,
+				updating: false,
+				endpoints: [],
+				msg: "",
+			},
 			{
 				url: "https://example.com/tracker",
 				status: 2,
@@ -527,6 +604,40 @@ class DemoQBittorrentClient {
 
 	async toggleSequentialDownload(hashes: string[]): Promise<void> {
 		this.editTorrents(hashes, (torrent) => ({ seq_dl: !torrent.seq_dl }));
+	}
+
+	async toggleFirstLastPiecePrio(hashes: string[]): Promise<void> {
+		this.editTorrents(hashes, (torrent) => ({
+			f_l_piece_prio: !torrent.f_l_piece_prio,
+		}));
+	}
+
+	async setSuperSeeding(hashes: string[], value: boolean): Promise<void> {
+		this.editTorrents(hashes, () => ({ super_seeding: value }));
+	}
+
+	async renameTorrent(hash: string, name: string): Promise<void> {
+		this.editTorrents([hash], () => ({ name }));
+	}
+
+	async setLocation(hashes: string[], location: string): Promise<void> {
+		this.editTorrents(hashes, () => ({ save_path: location, auto_tmm: false }));
+	}
+
+	async setDownloadLimit(hashes: string[], limit: number): Promise<void> {
+		this.editTorrents(hashes, () => ({ dl_limit: limit }));
+	}
+
+	async setUploadLimit(hashes: string[], limit: number): Promise<void> {
+		this.editTorrents(hashes, () => ({ up_limit: limit }));
+	}
+
+	async setShareLimits(hashes: string[], limits: ShareLimits): Promise<void> {
+		this.editTorrents(hashes, () => ({
+			ratio_limit: limits.ratioLimit,
+			seeding_time_limit: limits.seedingTimeLimit,
+			inactive_seeding_time_limit: limits.inactiveSeedingTimeLimit,
+		}));
 	}
 
 	// eslint-disable-next-line @typescript-eslint/no-unused-vars
